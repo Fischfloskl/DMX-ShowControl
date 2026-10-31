@@ -1,24 +1,51 @@
-import threading
+
+import sys
 import os
 import time
+import threading
+import webbrowser
+from pathlib import Path
+
+# --------------------------------------------------
+# Logging and standard stream initialization
+# --------------------------------------------------
+"""# --> remove for PyInstaller exe
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+
+LOG_FILE = BASE_DIR / "startup.log"
+
+_log = open(LOG_FILE, "w", encoding="utf-8", buffering=1)
+
+# Redirect all standard output
+sys.stdout = _log
+sys.stderr = _log
+
+# Prevent input() from accessing a missing console
+if sys.stdin is None:
+    sys.stdin = open(os.devnull, "r")"""
+
+print("MAIN START")
+
+# --------------------------------------------------
+# Project imports
+# --------------------------------------------------
+
+print("Importing project modules...")
+
 import webview
+
 from dmx_manager import DMXManager
 from reference_checker import ReferenceChecker
 from sequence_manager import SequenceManager
-from app import midi_manager
-import sys
-from pathlib import Path
-import webbrowser
-
-LOG = Path(sys.executable).resolve().parent / "startup.log"
-
-with open(LOG, "w", encoding="utf-8") as f:
-    f.write("MAIN START\n")
 
 from app import (
     app,
     socketio,
     serial,
+    midi_manager,
     trigger_manager,
     scene_manager,
     sequence_manager,
@@ -31,6 +58,9 @@ from app import (
 )
 
 from settings import settings
+
+print("All modules imported successfully.")
+
 
 checker = ReferenceChecker(
     scene_manager,

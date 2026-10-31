@@ -1,0 +1,46 @@
+{
+    "id": "f78f437a798f49adaa079ae4d1d22c1f",
+    "version": 2,
+    "name": "fast",
+    "use_global_settings": false,
+    "overrides": {
+        "device_index": 21,
+        "eq_weights": [
+            180,
+            300,
+            200,
+            80,
+            50,
+            40,
+            25,
+            15
+        ],
+        "min_interval_ms": 50,
+        "sensitivity": 208,
+        "source": "bass"
+    },
+    "reaction": {
+        "enabled": true,
+        "movement_speed": 0.85,
+        "color_change": 0.75,
+        "intensity": 0.9,
+        "strobe_enabled": true
+    },
+    "every_beats": 2,
+    "actions": [
+        {
+            "id": 1,
+            "enabled": true,
+            "type": "scene",
+            "target": "fast 1",
+            "phase": 0
+        },
+        {
+            "id": 2,
+            "enabled": true,
+            "type": "scene",
+            "target": "fast 2",
+            "phase": 1
+        }
+    ]
+}

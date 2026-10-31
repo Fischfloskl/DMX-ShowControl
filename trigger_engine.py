@@ -208,227 +208,199 @@ class TriggerEngine:
 
 
 
+        
     def execute(self, trigger):
 
         self.update_timing()
 
-        print(
-            "Trigger:",
-            trigger.get("name")
-        )
+        print("Trigger:", trigger.get("name"))
 
-         # Alles vom vorherigen Trigger stoppen
-        #self.show_controller.stop_all()
-        #self.show_controller.reset()
+        for action in trigger.get("actions", []):
 
-        for action in trigger.get(
-            "actions",
-            []
-        ):
-
-
-            action_type = action.get(
-                "type"
-            )
-
-
+            action_type = action.get("type")
+            target = action.get("target")
 
             # -------------------
-            # Szene
+            # Scene
             # -------------------
 
             if action_type == "scene":
 
+                scene = self.scene_manager.get(target)
 
-                scene = self.scene_manager.get(
-                    action.get("target")
-                )
+                if not scene:
+                    print(f"Scene not found: {target}")
+                    continue
 
+                print("Scene:", scene["name"])
 
-                if scene:
+                self.show_controller.stop_all(reset_dmx=False)
+                self.show_controller.reset()
 
+                self.dmx_manager.apply_scene(scene)
 
-                    print(
-                        "Scene:",
-                        scene["name"]
-                    )
+            # -------------------
+            # Fade
+            # -------------------
 
-                    self.show_controller.stop_all(reset_dmx=False)
-                    self.show_controller.reset()
+            elif action_type == "fade":
 
-                    self.dmx_manager.apply_scene(
-                        scene
-                    )
+                fade = self.fade_manager.get(target)
 
-                    #self.show_controller.reset()
-                    
+                if not fade:
+                    print(f"Fade not found: {target}")
+                    continue
 
-            if action_type == "fade":
+                self.show_controller.stop_all(reset_dmx=False)
+                self.show_controller.reset()
 
-                fade = self.fade_manager.get(
-                    action.get(target)
-                )
+                started = self.fade_engine.play(fade)
 
+                print("Fade:", fade["name"])
 
-                if fade:
-                    self.show_controller.stop_all(reset_dmx=False)
-                    self.show_controller.reset()
-                    self.fade_engine.play(
-                        fade
-                    )
-
-                    if not started:
-                        print("Fade could not be started.")
+                if not started:
+                    print("Fade could not be started.")
 
             # -------------------
             # Strobe
             # -------------------
 
-            if action_type == "strobe":
+            elif action_type == "strobe":
 
-                strobe = self.strobe_manager.get_id(
-                    action.get("target")
-                )
+                strobe = self.strobe_manager.get_id(target)
 
-                if strobe:
+                if not strobe:
+                    print(f"Strobe not found: {target}")
+                    continue
 
-                    print(
-                        "Strobe:",
-                        strobe["name"]
-                    )
-                    self.show_controller.stop_all()
-                    self.show_controller.reset()
-                    self.strobe_manager.start(
-                        strobe
-                    )
+                print("Strobe:", strobe["name"])
+
+                self.show_controller.stop_all(reset_dmx=False)
+                self.show_controller.reset()
+
+                self.strobe_manager.start(strobe)
 
             # -------------------
-            # Sequenz
+            # Sequence
             # -------------------
 
-            if action_type == "sequence":
+            elif action_type == "sequence":
 
+                sequence = self.sequence_manager.get(target)
 
-                sequence = self.sequence_manager.get(
-                    action.get("target")
-                )
+                if not sequence:
+                    print(f"Sequence not found: {target}")
+                    continue
 
+                print("Sequence:", sequence["name"])
 
-                if sequence:
+                self.show_controller.stop_all(reset_dmx=False)
+                self.show_controller.reset()
 
+                self.sequence_manager.start(sequence)
 
-                    print(
-                        "Sequence:",
-                        sequence["name"]
-                    )
+            # -------------------
+            # Audio Sequence
+            # -------------------
 
-                    self.show_controller.stop_all()
-                    self.show_controller.reset()
-                    self.sequence_manager.start(
-                        sequence
-                    )
-                    #self.show_controller.reset()
+            elif action_type == "audio_sequence":
 
-            if action_type == "audio_sequence":
                 operation = action.get("operation", "start")
-                target = str(action.get("target", "")).strip()
 
-                if operation == "start" and target:
-                    callback = getattr(self, "audio_sequence_start", None)
+                if operation == "start":
+
+                    audio_target = str(target or "").strip()
+
+                    if not audio_target:
+                        print("Audio sequence: No target specified.")
+                        continue
+
+                    callback = getattr(
+                        self,
+                        "audio_sequence_start",
+                        None
+                    )
+
                     if callback:
-                        callback(target)
+                        callback(audio_target)
+                    else:
+                        print("Audio sequence controller not connected.")
 
                 elif operation == "stop":
-                    callback = getattr(self, "audio_sequence_stop", None)
+
+                    callback = getattr(
+                        self,
+                        "audio_sequence_stop",
+                        None
+                    )
+
                     if callback:
                         callback()
-
-                continue
-
+                    else:
+                        print("Audio sequence controller not connected.")
 
             # -------------------
-            # Keyboard Ausgabe
+            # Keyboard
             # -------------------
 
-            if action_type == "keyboard":
-                # Holt die Liste der Tasten aus der Action (z.B. ["Control", "Shift", "MediaPlayPause"])
+            elif action_type == "keyboard":
+
                 keys = action.get("keys", [])
 
                 if keys:
                     self.simulate_keyboard(keys)
 
-                continue
-
             # -------------------
-            # Audio-Sequenz START
+            # Legacy Audio Start
             # -------------------
 
-            if action_type == "audio_start":
-                target = str(action.get("target", "")).strip()
+            elif action_type == "audio_start":
 
-                if not target:
-                    print("Audio-Start: Kein Sequenzname angegeben.")
+                audio_target = str(target or "").strip()
+
+                if not audio_target:
+                    print("Audio start: No target specified.")
                     continue
 
                 callback = getattr(
-                    self, "audio_sequence_start", None
+                    self,
+                    "audio_sequence_start",
+                    None
                 )
 
-                if callback is None:
-                    print("Audio-Start: Controller nicht verbunden.")
-                    continue
-
-                try:
-                    print("Audio-Sequenz starten:", target)
-                    callback(target)
-
-                except Exception as exc:
-                    print(f"Audio-Sequenz konnte nicht starten: {exc}")
-
-                continue
-
-            # -------------------
-            # Audio-Sequenz STOP
-            # -------------------
-
-            if action_type == "audio_stop":
-                callback = getattr(
-                    self, "audio_sequence_stop", None
-                )
-
-                if callback is None:
-                    print("Audio-Stop: Controller nicht verbunden.")
-                    continue
-
-                try:
-                    print("Audio-Sequenz stoppen")
-                    callback()
-
-                except Exception as exc:
-                    print(f"Audio-Sequenz konnte nicht stoppen: {exc}")
-
-                continue
-
-                """# Übersetze jede einzelne Taste aus der Liste
-                translated_keys = []
-                for key in keys:
-                    # Falls die Taste im Dict ist, nimm die Übersetzung. 
-                    # Falls nicht, wandle sie in Kleinbuchstaben um (z.B. "C" -> "c")
-                    translated_key = JS_TO_PYTHON_KEYS.get(key, key.lower())
-                    translated_keys.append(translated_key)
-
-                # Wenn Tasten vorhanden sind, verbinde sie mit einem "+" für keyboard.press_and_release
-                if translated_keys:
-                    # Erzeugt z.B. "ctrl+shift+play/pause media" oder "ctrl+c"
-                    combination_string = "+".join(translated_keys)
-                    
-                    print("Keyboard Simulation Combo:", combination_string)
-                    
+                if callback:
                     try:
-                        # Führt die gesamte Kombination gleichzeitig aus
-                        keyboard.press_and_release(combination_string)
-                    except Exception as e:
-                        print(f"Fehler bei Keyboard-Simulation: {e}")"""
+                        print("Starting audio sequence:", audio_target)
+                        callback(audio_target)
+                    except Exception as exc:
+                        print(f"Audio sequence start failed: {exc}")
+                else:
+                    print("Audio sequence controller not connected.")
+
+            # -------------------
+            # Legacy Audio Stop
+            # -------------------
+
+            elif action_type == "audio_stop":
+
+                callback = getattr(
+                    self,
+                    "audio_sequence_stop",
+                    None
+                )
+
+                if callback:
+                    try:
+                        print("Stopping audio sequence.")
+                        callback()
+                    except Exception as exc:
+                        print(f"Audio sequence stop failed: {exc}")
+                else:
+                    print("Audio sequence controller not connected.")
+
+            else:
+                print(f"Unknown trigger action: {action_type}")
+
 
 
     def reset_timing(self):

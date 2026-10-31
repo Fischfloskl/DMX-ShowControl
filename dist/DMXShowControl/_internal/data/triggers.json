@@ -1,0 +1,118 @@
+{
+    "type": "triggers",
+    "version": 2,
+    "data": [
+        {
+            "id": 1,
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "reset"
+                }
+            ],
+            "name": "reset",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "escape"
+            ]
+        },
+        {
+            "id": 6,
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "reset"
+                }
+            ],
+            "name": "reset MIDI",
+            "enabled": true,
+            "type": "midi",
+            "input": 127,
+            "input_name": "G8"
+        },
+        {
+            "id": 8,
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "fast",
+                    "operation": "stop"
+                }
+            ],
+            "name": "test audio stop",
+            "enabled": false,
+            "type": "keyboard",
+            "keys": [
+                "s"
+            ]
+        },
+        {
+            "id": 9,
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "fast",
+                    "operation": "start"
+                }
+            ],
+            "name": "audio start",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "a"
+            ]
+        },
+        {
+            "id": 10,
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "fast",
+                    "operation": "stop"
+                },
+                {
+                    "type": "audio_sequence",
+                    "target": "fast",
+                    "operation": "stop"
+                }
+            ],
+            "name": "test audio stop 3",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "s"
+            ]
+        },
+        {
+            "id": 11,
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "fast 1"
+                }
+            ],
+            "name": "scene 1",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "1"
+            ]
+        },
+        {
+            "id": 12,
+            "actions": [
+                {
+                    "type": "fade",
+                    "target": "testw"
+                }
+            ],
+            "name": "scene 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "2"
+            ]
+        }
+    ]
+}

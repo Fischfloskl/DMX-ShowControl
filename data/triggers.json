@@ -103,8 +103,8 @@
             "id": 12,
             "actions": [
                 {
-                    "type": "scene",
-                    "target": "fast 2"
+                    "type": "fade",
+                    "target": "testw"
                 }
             ],
             "name": "scene 2",

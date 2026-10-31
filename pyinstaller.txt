@@ -1,1 +1,4 @@
 python -m PyInstaller DMX-ShowControl.spec
+
+#OR:
+python -m PyInstaller --noconfirm --clean --onedir --windowed --name "DMXShowControl" --icon "assets/icon.ico" --add-data "templates;templates" --add-data "static;static" --add-data "data;data" --add-data "assets;assets" --collect-all serial --collect-submodules engineio.async_drivers --hidden-import=engineio.async_drivers.threading --hidden-import=serial.tools.list_ports --hidden-import=serial.tools.list_ports_windows --hidden-import=serial.serialwin32 --hidden-import=arduino_helper main.py

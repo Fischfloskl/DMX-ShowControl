@@ -939,6 +939,7 @@ def save_fade():
 
     fade["name"] = name
     fade["duration_unit"] = unit
+    fade["duration"] = duration
     fade["type"] = fade_type
 
     if fade_type == "scenes":

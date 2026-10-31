@@ -216,7 +216,7 @@ class ReferenceChecker:
                     ])
 
                     
-                    strobe = self.strobe_manager.get(
+                    strobe = self.strobe_manager.get_id(
                         step["target"]
                     )
 
@@ -245,128 +245,84 @@ class ReferenceChecker:
     # Trigger
     # -------------------------
 
+        
     def check_triggers(self):
 
         problems = []
 
         for trigger in self.trigger_manager.triggers:
 
-            for action in trigger.get(
-                "actions",
-                []
-            ):
+            for action in trigger.get("actions", []):
 
                 action_type = action.get("type")
                 target = action.get("target")
 
-                # Keyboard braucht kein Target
-                if action_type == "keyboard":
+                # Actions without references
+                if action_type in ("keyboard", "audio_stop"):
                     continue
 
-                # Target fehlt
-                if target is None:
+                # Audio sequence stop does not need a target
+                if (
+                    action_type == "audio_sequence"
+                    and action.get("operation", "start") == "stop"
+                ):
+                    continue
 
+                # Check whether a target is required
+                if target is None or target == "":
                     problems.append({
-
-                        "type":
-                        f"trigger_{action_type}",
-
-                        "title":
-                        f'Trigger "{trigger["name"]}"',
-
-                        "message":
-                        f'{action_type.capitalize()}-Reference missing'
-
+                        "type": f"trigger_{action_type}",
+                        "title": f'Trigger "{trigger.get("name", "Unknown")}"',
+                        "message": f'{action_type or "Unknown"} reference missing'
                     })
-
                     continue
 
-                # -------------------------
-                # Szene
-                # -------------------------
-
+                # Scene
                 if action_type == "scene":
 
-                    if not self.scene_manager.get(
-                        target
-                    ):
-
+                    if not self.scene_manager.get(target):
                         problems.append({
-
                             "type": "trigger_scene",
-
-                            "title":
-                            f'Trigger "{trigger["name"]}"',
-
-                            "message":
-                            f'Scene "{target}" no longer exists'
-
+                            "title": f'Trigger "{trigger.get("name", "Unknown")}"',
+                            "message": f'Scene "{target}" no longer exists'
                         })
 
-                # -------------------------
                 # Fade
-                # -------------------------
-
                 elif action_type == "fade":
 
-                    if not self.fade_manager.get_id(
-                        target
-                    ):
-
+                    # Match TriggerEngine: fade target is resolved by name
+                    if not self.fade_manager.get(target):
                         problems.append({
-
                             "type": "trigger_fade",
-
-                            "title":
-                            f'Trigger "{trigger["name"]}"',
-
-                            "message":
-                            f'Fade "{target}" no longer exists'
-
+                            "title": f'Trigger "{trigger.get("name", "Unknown")}"',
+                            "message": f'Fade "{target}" no longer exists'
                         })
 
-                # -------------------------
-                # Sequenz
-                # -------------------------
-
+                # Sequence
                 elif action_type == "sequence":
 
-                    if not self.sequence_manager.get(
-                        target
-                    ):
-
+                    if not self.sequence_manager.get(target):
                         problems.append({
-
                             "type": "trigger_sequence",
-
-                            "title":
-                            f'Trigger "{trigger["name"]}"',
-
-                            "message":
-                            f'Sequence "{target}" no longer exists'
-
+                            "title": f'Trigger "{trigger.get("name", "Unknown")}"',
+                            "message": f'Sequence "{target}" no longer exists'
                         })
 
-                # -------------------------
                 # Strobe
-                # -------------------------
-
                 elif action_type == "strobe":
 
-                    if not self.strobe_manager.get(
-                        target
-                    ):
-
+                    # Match TriggerEngine: strobe target is an ID
+                    if not self.strobe_manager.get_id(target):
                         problems.append({
-
                             "type": "trigger_strobe",
-
-                            "title":
-                            f'Trigger "{trigger["name"]}"',
-
-                            "message":
-                            f'Strobe "{target}" no longer exists'
-
+                            "title": f'Trigger "{trigger.get("name", "Unknown")}"',
+                            "message": f'Strobe "{target}" no longer exists'
                         })
+
+                # Audio sequence
+                elif action_type in ("audio_start", "audio_sequence"):
+                    # UUID reference: existence check can be added
+                    # when AudioSequenceManager is passed to this checker.
+                    pass
 
         return problems

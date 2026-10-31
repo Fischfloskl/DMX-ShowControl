@@ -60,6 +60,8 @@ void setup() {
   DmxSimple.write(31, 0);
   DmxSimple.write(33, 0);
   DmxSimple.write(37, 255);*/
+  clearDMX();
+  Lock_QUIZDMX = false;
 
   //Pinmodes:
   pinMode(BuzzerlightRed_1, OUTPUT);
