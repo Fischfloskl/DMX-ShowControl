@@ -188,7 +188,7 @@
                 type="range"
                 id="audio-sensitivity"
                 min="1"
-                max="350"
+                max="2000"
                 step="1"
                 value="{{ settings.sensitivity|default(150) }}"
             >
@@ -644,8 +644,8 @@ function buildSequencePayload() {
     const sensitivity = Number(document.getElementById("audio-sensitivity").value);
     const minInterval = Number(document.getElementById("audio-min-interval").value);
 
-    if (!Number.isInteger(sensitivity) || sensitivity < 1 || sensitivity > 350) {
-        throw new Error("Sensitivity must be between 1 and 350.");
+    if (!Number.isInteger(sensitivity) || sensitivity < 1 || sensitivity > 2000) {
+        throw new Error("Sensitivity must be between 1 and 2000.");
     }
 
     if (!Number.isInteger(minInterval) || minInterval < 50 || minInterval > 2000) {

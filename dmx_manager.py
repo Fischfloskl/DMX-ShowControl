@@ -2,9 +2,9 @@ from device_manager import devices
 
 
 class DMXManager:
-
-    def __init__(self, serial_manager):
+    def __init__(self, serial_manager, socketio=None):
         self.serial = serial_manager
+        self.socketio = socketio
         self.current = {}
 
 
@@ -35,6 +35,7 @@ class DMXManager:
 
         if result is not False:
             self.current[channel] = value
+            self.broadcast_state()
 
         return result
 
@@ -97,12 +98,10 @@ class DMXManager:
 
         if result is not False:
             self.current = {
-                channel: max(
-                    0,
-                    min(255, int(values.get(channel, 0)))
-                )
+                channel: max(0, min(255, int(values.get(channel, 0))))
                 for channel in range(1, 513)
             }
+            self.broadcast_state()
 
         return result
 
@@ -183,6 +182,7 @@ class DMXManager:
 
         if result is not False:
             self.current.update(changed)
+            self.broadcast_state()
 
         return result
 
@@ -195,3 +195,13 @@ class DMXManager:
         }
 
         return self.apply_values(values)
+
+
+    def broadcast_state(self):
+        if self.socketio is None:
+            return
+
+        self.socketio.emit(
+            "dmx_state",
+            self.current
+        )

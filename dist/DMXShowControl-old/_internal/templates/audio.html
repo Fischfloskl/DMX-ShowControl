@@ -1,0 +1,981 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h1>Music Sync</h1>
+
+<style>
+.audio-page {
+    display: grid;
+    gap: 18px;
+}
+
+.audio-page .card {
+    padding: 20px;
+}
+
+.audio-page .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.audio-page .status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.audio-page .status-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #888;
+}
+
+.audio-page .status-dot.running {
+    background: #35bd72;
+}
+
+.audio-page .status-dot.error {
+    background: #e05252;
+}
+
+.audio-page .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.audio-page table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+    border-radius: 0 !important;
+}
+
+.audio-page th,
+.audio-page td {
+    padding: 12px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color, #444);
+    vertical-align: middle;
+}
+
+.audio-page th {
+    font-weight: 600;
+}
+
+.audio-page .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.audio-page .row-actions button {
+    white-space: nowrap;
+}
+
+.audio-page .meter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+}
+
+.audio-page .meter {
+    margin-bottom: 12px;
+}
+
+.audio-page .meter-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.audio-page .meter-track {
+    height: 12px;
+    border-radius: 6px;
+    background: rgba(128, 128, 128, 0.25);
+    overflow: hidden;
+}
+
+.audio-page .meter-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 6px;
+    background: #45b97c;
+    transition: width 100ms linear;
+}
+
+.audio-page .meter-fill.peak {
+    background: #e4ad48;
+}
+
+.audio-page .meter-fill.band {
+    background: #609de8;
+}
+
+.audio-page .help-text {
+    opacity: 0.75;
+    font-size: 0.9em;
+}
+
+.audio-page .message {
+    margin-top: 12px;
+    white-space: pre-wrap;
+}
+
+.audio-page .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.audio-page .stat {
+    padding: 14px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.12);
+}
+
+.audio-page .stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.audio-page .stat-label {
+    opacity: 0.75;
+    font-size: 0.9em;
+}
+
+.audio-page .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.audio-page .field {
+    display: grid;
+    gap: 7px;
+    margin-bottom: 14px;
+}
+
+.audio-page .field input,
+.audio-page .field select {
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+}
+
+.audio-page .sequence-name {
+    font-weight: 600;
+}
+
+.audio-page .active-label {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(53, 189, 114, 0.16);
+    font-size: 0.8em;
+}
+
+@media (max-width: 600px) {
+    .audio-page .card {
+        padding: 14px;
+    }
+}
+</style>
+
+<div class="audio-page">
+
+    <!-- AUDIO INPUT -->
+
+    <section class="card" style="display: none;">
+        <h2>Audio Input</h2>
+
+        <p class="help-text">
+            The audio input is shared by the beat detector. Starting an audio sequence
+            will configure and start the required audio analysis automatically.
+        </p>
+
+        <div class="settings-grid">
+            <div class="field">
+                <label for="audio-device">Audio Device</label>
+
+                <select class="btna" id="audio-device">
+                    <option value="">Select an audio device</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>Audio Status</label>
+
+                <div class="status-line">
+                    <span class="status-dot" id="audio-status-dot"></span>
+                    <span id="audio-status">Checking...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <button type="button" class="btn-primary" id="audio-start">
+                Start Audio Input
+            </button>
+
+            <button type="button" class="btna" id="audio-stop">
+                Stop Audio Input
+            </button>
+
+            <button type="button" class="btna" id="audio-refresh">
+                Refresh Devices
+            </button>
+        </div>
+
+        <div id="audio-error" class="message" role="status"></div>
+    </section>
+
+    <!-- AUDIO METERS -->
+
+    <section class="card card-collapsed">
+        <div class="card-header">
+            Audio Analysis
+        </div>
+        <br>
+        <br>
+        <div class="meter-grid">
+            <div>
+                <div class="meter">
+                    <div class="meter-label">
+                        <span>RMS</span>
+                        <span id="value-rms">0%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="meter-rms"></div>
+                    </div>
+                </div>
+
+                <div class="meter">
+                    <div class="meter-label">
+                        <span>Peak</span>
+                        <span id="value-peak">0%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill peak" id="meter-peak"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="meter">
+                    <div class="meter-label">
+                        <span>Bass</span>
+                        <span id="value-bass">0%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="meter-bass"></div>
+                    </div>
+                </div>
+
+                <div class="meter">
+                    <div class="meter-label">
+                        <span>Mid</span>
+                        <span id="value-mid">0%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="meter-mid"></div>
+                    </div>
+                </div>
+
+                <div class="meter">
+                    <div class="meter-label">
+                        <span>Treble</span>
+                        <span id="value-treble">0%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="meter-treble"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h3>EQ Bands</h3>
+        <div id="eq-meters" class="meter-grid"></div>
+    </section>
+
+    <!-- ACTIVE SEQUENCE STATUS -->
+
+    <section class="card card-collapsed">
+        <div class="card-header">
+            Music Sync Status
+        </div>
+        <br>
+        <br>
+        <div class="status-line">
+            <span class="status-dot" id="music-status-dot"></span>
+            <span id="music-status">No active audio sequence</span>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-label">Active Sequence</div>
+                <div class="stat-value" id="active-sequence-name">None</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">Detected Beats</div>
+                <div class="stat-value" id="music-beat-count">0</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-label">Estimated BPM</div>
+                <div class="stat-value" id="music-bpm">—</div>
+            </div>
+        </div>
+
+        <div class="toolbar" style="margin-top: 16px;">
+            <button type="button" class="btn-danger" id="stop-active-sequence">
+                Stop Active Sequence
+            </button>
+        </div>
+
+        <div id="music-error" class="message" role="status"></div>
+    </section>
+
+    <!-- AUDIO SEQUENCES -->
+
+    <section class="card">
+        <div class="toolbar">
+            <h2 style="margin: 0; flex: 1;">Audio Sequences</h2>
+
+            <button
+                type="button"
+                class="btn-primary"
+                id="create-sequence"
+            >
+                + Create Sequence
+            </button>
+
+            <button
+                type="button"
+                class="btna"
+                id="refresh-sequences"
+            >
+                Refresh
+            </button>
+        </div>
+
+        <p class="help-text">
+            Each audio sequence has its own beat detection settings and lighting actions.
+        </p>
+
+        <div class="status-line">
+            <span class="status-dot" id="sequence-status-dot"></span>
+            <span id="sequence-status">Loading sequences...</span>
+        </div>
+        <br>
+        <br>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <!-- <th>Description</th> -->
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="audio-sequences-body">
+                    <tr>
+                        <td colspan="4">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="sequence-message" class="message" role="status"></div>
+    </section>
+
+</div>
+
+<script>
+(() => {
+    "use strict";
+
+    const $ = id => document.getElementById(id);
+
+    let activeSequence = null;
+    let audioPollTimer = null;
+    let musicPollTimer = null;
+    let sequencePollTimer = null;
+    let audioDevices = [];
+
+    const EQ_BANDS = [
+        "31–63 Hz",
+        "63–125 Hz",
+        "125–250 Hz",
+        "250–500 Hz",
+        "500 Hz–1 kHz",
+        "1–2 kHz",
+        "2–4 kHz",
+        "4–8 kHz"
+    ];
+
+    async function api(url, options = {}) {
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        });
+
+        let data = {};
+
+        try {
+            data = await response.json();
+        } catch (_) {
+            // The endpoint may return plain text.
+        }
+
+        if (!response.ok || data.success === false) {
+            throw new Error(data.error || `Request failed (${response.status})`);
+        }
+
+        return data;
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
+    function setStatus(dotId, textId, text, state = "") {
+        $(textId).textContent = text;
+        $(dotId).classList.remove("running", "error");
+
+        if (state) {
+            $(dotId).classList.add(state);
+        }
+    }
+
+    function setMessage(id, message) {
+        $(id).textContent = message || "";
+    }
+
+    function normaliseSequenceList(data) {
+        if (Array.isArray(data)) return data;
+        if (Array.isArray(data.sequences)) return data.sequences;
+        return [];
+    }
+
+        
+    function getSequenceName(sequence) {
+        return sequence.name || sequence.filename || sequence.file || "";
+    }
+
+    function getSequenceDescription(sequence) {
+        return sequence.description || "";
+    }
+
+    function getSequenceId(sequence) {
+        return sequence.id || sequence.sequence_id || null;
+    }
+
+    function renderSequences(sequences) {
+        const body = $("audio-sequences-body");
+        body.innerHTML = "";
+
+        if (!sequences.length) {
+            body.innerHTML = `
+                <tr>
+                    <td colspan="4">
+                        No audio sequences found. Create one to get started.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        sequences.forEach(sequence => {
+            const id = getSequenceId(sequence);
+            const name = getSequenceName(sequence);
+            const description = getSequenceDescription(sequence);
+
+            const isActive =
+                id !== null &&
+                String(id) === String(activeSequence);
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>
+                    <span class="sequence-name">${escapeHTML(name)}</span>
+                    ${isActive ? '<span class="active-label">Active</span>' : ""}
+                </td>
+                <!--<td>${escapeHTML(description || "—")}</td>-->
+                <td>${isActive ? "Running" : "Stopped"}</td>
+                <td>
+                    <div class="row-actions">
+                        <button
+                            type="button"
+                            class="btn-success"
+                            data-action="start"
+                            data-id="${escapeHTML(id ?? "")}"
+                            ${!id || isActive ? "disabled" : ""}
+                        >${isActive ? "Started" : "Start"}</button>
+
+                        <button
+                            type="button"
+                            class="btna"
+                            style="background: #121212"
+                            data-action="edit"
+                            data-id="${escapeHTML(id ?? "")}"
+                            ${!id ? "disabled" : ""}
+                        >Edit</button>
+
+                        <button
+                            type="button"
+                            class="btn-danger"
+                            data-action="delete"
+                            data-id="${escapeHTML(id ?? "")}"
+                            ${!id ? "disabled" : ""}
+                        >Delete</button>
+                    </div>
+                </td>
+            `;
+
+            body.appendChild(row);
+        });
+    }
+
+    async function loadSequences() {
+        try {
+            const data = await api("/api/audio-sequences");
+            const sequences = normaliseSequenceList(data);
+
+            renderSequences(sequences);
+
+            setStatus(
+                "sequence-status-dot",
+                "sequence-status",
+                `${sequences.length} audio sequence${sequences.length === 1 ? "" : "s"} available`,
+                ""
+            );
+        } catch (error) {
+            setStatus(
+                "sequence-status-dot",
+                "sequence-status",
+                "Could not load audio sequences",
+                "error"
+            );
+
+            setMessage("sequence-message", error.message);
+        }
+    }
+
+    async function refreshActiveSequence() {
+        try {
+            const data = await api("/api/audio-sequences/active");
+            const state = data.state || data;
+
+            activeSequence =
+                state.active_sequence_id ??
+                state.active_sequence ??
+                data.active_sequence_id ??
+                data.active_sequence ??
+                null;
+
+            const activeName = state.active_sequence_name || null;
+
+            $("active-sequence-name").textContent =
+                activeName || (activeSequence ? activeSequence : "None");
+
+            if (activeSequence) {
+                setStatus(
+                    "music-status-dot",
+                    "music-status",
+                    `Running: ${activeName || activeSequence}`,
+                    "running"
+                );
+            } else {
+                setStatus(
+                    "music-status-dot",
+                    "music-status",
+                    "No active audio sequence",
+                    ""
+                );
+            }
+
+            await loadSequences();
+        } catch (error) {
+            setStatus(
+                "music-status-dot",
+                "music-status",
+                "Unable to read sequence status",
+                "error"
+            );
+        }
+    }
+
+    async function startSequence(id) {
+        setMessage("sequence-message", "");
+
+        if (!id) {
+            setMessage("sequence-message", "Missing audio sequence ID.");
+            return;
+        }
+
+        try {
+            const data = await api(
+                `/api/audio-sequences/${encodeURIComponent(id)}/start`,
+                { method: "POST", body: "{}" }
+            );
+
+            activeSequence =
+                data.sequence_id ??
+                data.active_sequence_id ??
+                data.active_sequence ??
+                id;
+
+            setMessage(
+                "sequence-message",
+                `Started "${data.sequence_name || id}".`
+            );
+
+            await Promise.all([
+                refreshActiveSequence(),
+                pollMusicStatus(),
+                pollAudioStatus()
+            ]);
+        } catch (error) {
+            setMessage("sequence-message", error.message);
+        }
+    }
+
+    function editSequence(id) {
+        if (!id) return;
+
+        window.location.href =
+            `/audio-sequences/edit?id=${encodeURIComponent(id)}`;
+    }
+
+    async function deleteSequence(id) {
+        if (!id) {
+            setMessage("sequence-message", "Missing audio sequence ID.");
+            return;
+        }
+
+        if (!confirm(`Delete audio sequence "${id}"?`)) return;
+
+        try {
+            await api(
+                `/api/audio-sequences/${encodeURIComponent(id)}`,
+                { method: "DELETE" }
+            );
+
+            setMessage("sequence-message", "Audio sequence deleted.");
+
+            await loadSequences();
+            await refreshActiveSequence();
+        } catch (error) {
+            setMessage("sequence-message", error.message);
+        }
+    }
+
+
+    async function loadAudioDevices() {
+        try {
+            const data = await api("/api/audio/devices");
+            audioDevices = data.devices || [];
+
+            const select = $("audio-device");
+            const previousValue = select.value;
+
+            select.innerHTML = '<option value="">Select an audio device</option>';
+
+            audioDevices.forEach(device => {
+                const index = device.index ?? device.device_index;
+                if (index === undefined || index === null) return;
+
+                const option = document.createElement("option");
+                option.value = index;
+                option.textContent = device.name || `Audio Device ${index}`;
+                select.appendChild(option);
+            });
+
+            if (previousValue) select.value = previousValue;
+        } catch (error) {
+            setMessage("audio-error", `Could not load audio devices: ${error.message}`);
+        }
+    }
+
+    async function startAudioInput() {
+        const selected = $("audio-device").value;
+
+        if (selected === "") {
+            setMessage("audio-error", "Please select an audio device.");
+            return;
+        }
+
+        try {
+            await api("/api/audio/start", {
+                method: "POST",
+                body: JSON.stringify({ device_index: Number(selected) })
+            });
+
+            setMessage("audio-error", "Audio input started.");
+            await pollAudioStatus();
+        } catch (error) {
+            setMessage("audio-error", error.message);
+        }
+    }
+
+    async function stopAudioInput() {
+        try {
+            await api("/api/audio/stop", {
+                method: "POST",
+                body: "{}"
+            });
+
+            setMessage("audio-error", "Audio input stopped.");
+            await pollAudioStatus();
+        } catch (error) {
+            setMessage("audio-error", error.message);
+        }
+    }
+
+    
+    function setMeter(name, value, isPercent = false) {
+        const numeric = Number(value);
+
+        let percent = 0;
+
+        if (Number.isFinite(numeric) && numeric > 0) {
+            if (isPercent) {
+                // API already provides a percentage.
+                percent = numeric;
+            } else {
+                // Visually boost normalized audio levels.
+                percent = Math.pow(Math.min(1, numeric * 3), 0.65) * 100;
+            }
+        }
+
+        percent = Math.max(0, Math.min(100, percent));
+
+        const bar = $(`meter-${name}`);
+        const label = $(`value-${name}`);
+
+        if (bar) bar.style.width = `${percent}%`;
+        if (label) label.textContent = `${Math.round(percent)}%`;
+    }
+
+
+    function readValue(object, ...keys) {
+        for (const key of keys) {
+            if (object && object[key] !== undefined && object[key] !== null) {
+                return object[key];
+            }
+        }
+        return 0;
+    }
+
+    function createEQMeters() {
+        const container = $("eq-meters");
+        container.innerHTML = "";
+
+        EQ_BANDS.forEach((label, index) => {
+            const number = index + 1;
+            const item = document.createElement("div");
+            item.className = "meter";
+
+            item.innerHTML = `
+                <div class="meter-label">
+                    <span>${label}</span>
+                    <span id="value-band-${number}">0%</span>
+                </div>
+                <div class="meter-track">
+                    <div class="meter-fill band" id="meter-band-${number}"></div>
+                </div>
+            `;
+
+            container.appendChild(item);
+        });
+    }
+
+    async function pollAudioStatus() {
+        try {
+            const data = await api("/api/audio/status");
+            const state = data.audio || data.state || data;
+
+            const running = Boolean(state.running);
+
+            setStatus(
+                "audio-status-dot",
+                "audio-status",
+                running ? "Audio input running" : "Audio input stopped",
+                running ? "running" : ""
+            );
+
+            setMeter("rms", readValue(state, "rms_percent", "rms"));
+            setMeter("peak", readValue(state, "peak_percent", "peak"));
+            setMeter("bass", readValue(state, "bass_percent", "bass"));
+            setMeter("mid", readValue(state, "mid_percent", "mid"));
+            setMeter("treble", readValue(state, "treble_percent", "treble"));
+
+            const bands = state.bands || state.eq_bands || [];
+
+            if (Array.isArray(bands)) {
+                bands.forEach((value, index) => {
+                    if (index < 8) setMeter(`band-${index + 1}`, value);
+                });
+            } else if (bands && typeof bands === "object") {
+                for (let i = 1; i <= 8; i++) {
+                    setMeter(`band-${i}`, bands[`band_${i}`] ?? bands[i - 1] ?? 0);
+                }
+            }
+
+            if (state.error) {
+                setMessage("audio-error", state.error);
+            }
+        } catch (error) {
+            setStatus(
+                "audio-status-dot",
+                "audio-status",
+                "Audio status unavailable",
+                "error"
+            );
+        }
+    }
+
+    async function pollMusicStatus() {
+        try {
+            const data = await api("/api/music/status");
+            const beat = data.beat || {};
+            const show = data.show || {};
+
+            $("music-beat-count").textContent =
+                readValue(beat, "beat_count", "beats") || 0;
+
+            const bpm = readValue(beat, "bpm", "estimated_bpm");
+            $("music-bpm").textContent = bpm ? Math.round(bpm) : "—";
+
+            if (show.last_error) {
+                setMessage("music-error", show.last_error);
+            } else if (beat.error) {
+                setMessage("music-error", beat.error);
+            }
+        } catch (_) {
+            // Sequence status remains available even if legacy music status is unavailable.
+        }
+    }
+
+    $("create-sequence").addEventListener("click", createSequence);
+    $("refresh-sequences").addEventListener("click", loadSequences);
+    $("stop-active-sequence").addEventListener("click", stopSequence);
+
+    $("audio-refresh").addEventListener("click", loadAudioDevices);
+    $("audio-start").addEventListener("click", startAudioInput);
+    $("audio-stop").addEventListener("click", stopAudioInput);
+
+    $("audio-sequences-body").addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button || button.disabled) return;
+
+        const id = button.dataset.id;
+        const action = button.dataset.action;
+
+        if (action === "start") startSequence(id);
+        if (action === "edit") editSequence(id);
+        if (action === "delete") deleteSequence(id);
+    });
+
+
+    async function initialise() {
+        createEQMeters();
+
+        await Promise.allSettled([
+            loadSequences(),
+            refreshActiveSequence(),
+            loadAudioDevices(),
+            pollAudioStatus(),
+            pollMusicStatus()
+        ]);
+
+        audioPollTimer = setInterval(pollAudioStatus, 250);
+        musicPollTimer = setInterval(pollMusicStatus, 500);
+        sequencePollTimer = setInterval(async () => {
+            await refreshActiveSequence();
+            await loadSequences();
+        }, 2000);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            clearInterval(audioPollTimer);
+            clearInterval(musicPollTimer);
+            clearInterval(sequencePollTimer);
+        } else {
+            audioPollTimer = setInterval(pollAudioStatus, 250);
+            musicPollTimer = setInterval(pollMusicStatus, 500);
+            sequencePollTimer = setInterval(async () => {
+                await refreshActiveSequence();
+                await loadSequences();
+            }, 2000);
+        }
+    });
+
+    initialise();
+
+    function getDisplayLevel(value) {
+        const level = Number(value);
+
+        if (!Number.isFinite(level) || level <= 0) {
+            return 0;
+        }
+
+        return Math.min(1, Math.pow(Math.min(1, level * 3), 0.65));
+    }
+
+    async function createSequence() {
+        // Open the editor in new-sequence mode.
+        // No sequence is created on the server at this point.
+        window.location.href = "/audio-sequences/edit?mode=new";
+    }
+    
+    async function stopSequence() {
+        setMessage("music-error", "");
+
+        try {
+            await api("/api/audio-sequences/stop", {
+                method: "POST",
+                body: "{}"
+            });
+
+            activeSequence = null;
+
+            setMessage("music-error", "Audio sequence stopped.");
+
+            await Promise.all([
+                refreshActiveSequence(),
+                pollMusicStatus(),
+                pollAudioStatus(),
+                loadSequences()
+            ]);
+        } catch (error) {
+            setMessage("music-error", error.message);
+        }
+    }
+})();
+</script>
+
+{% endblock %}

@@ -52,7 +52,8 @@ print(url)
 serial = SerialManager()
 
 dmx_manager = DMXManager(
-    serial
+    serial,
+    socketio
 )
 
 trigger_manager = TriggerManager()
@@ -1027,7 +1028,9 @@ def dmx_apply_device():
 def dmx_apply_device_live():
 
     data = request.json
-
+    #debug temporary
+    #print("[LIVE DMX] Device:", data.get("device_id"))
+    #print("[LIVE DMX] Channels:", data.get("channels"))
 
     device_id = str(
         data["device_id"]
@@ -1759,22 +1762,60 @@ def save_device():
     valid_functions = {
         "Fader",
         "Disabled",
+        "Dimmer",
+        "Strobe",
+        "Pan",
+        "Tilt",
+        "Beam Angle",
+        "Zoom",
+        "Focus",
         "R1", "G1", "B1", "W1",
         "R2", "G2", "B2", "W2",
         "R3", "G3", "B3", "W3"
     }
 
+    # Read and validate movement endpoints.
+    try:
+        movement = {
+            "pan": {
+                "start_angle": float(request.form.get("pan_start_angle", 0)),
+                "end_angle": float(request.form.get("pan_end_angle", 0))
+            },
+            "tilt": {
+                "start_angle": float(request.form.get("tilt_start_angle", 0)),
+                "end_angle": float(request.form.get("tilt_end_angle", 0))
+            }
+        }
+    except (TypeError, ValueError):
+        return "Pan/Tilt angles must be valid numbers.", 400
+
+    for axis in ("pan", "tilt"):
+        for endpoint in ("start_angle", "end_angle"):
+            value = movement[axis][endpoint]
+            if not -3600 <= value <= 3600:
+                return f"Invalid {axis} angle: {value}", 400
+
     for d in devices.devices:
-        if d["id"] != device_id:
+        if int(d["id"]) != device_id:
             continue
 
-        new_channels = int(request.form["channels"])
+        try:
+            new_channels = int(request.form["channels"])
+            start_channel = int(request.form["start_channel"])
+        except (TypeError, ValueError):
+            return "Invalid channel count or start address.", 400
 
-        if new_channels < 1:
-            return "Channel count must be at least 1.", 400
+        if not 1 <= new_channels <= 512:
+            return "Channel count must be between 1 and 512.", 400
 
-        d["name"] = request.form["name"]
-        d["start_channel"] = int(request.form["start_channel"])
+        if not 1 <= start_channel <= 512:
+            return "Start address must be between 1 and 512.", 400
+
+        if start_channel + new_channels - 1 > 512:
+            return "The device exceeds the DMX universe boundary.", 400
+
+        d["name"] = request.form["name"].strip()
+        d["start_channel"] = start_channel
         d["channels"] = new_channels
         d["color"] = request.form["color"]
 
@@ -1787,7 +1828,6 @@ def save_device():
         for i in range(new_channels):
             channel_number = i + 1
 
-            # Preserve channel names where possible.
             name_key = f"channel_{channel_number}"
             channel_name = request.form.get(
                 name_key,
@@ -1795,18 +1835,13 @@ def save_device():
             )
             new_names.append(channel_name)
 
-            # Read the selected function and validate it.
             function_key = f"function_{channel_number}"
             default_function = (
                 old_functions[i]
                 if i < len(old_functions)
                 else "Fader"
             )
-
-            function = request.form.get(
-                function_key,
-                default_function
-            )
+            function = request.form.get(function_key, default_function)
 
             if function not in valid_functions:
                 return (
@@ -1818,12 +1853,18 @@ def save_device():
 
         d["channel_names"] = new_names
         d["channel_functions"] = new_functions
+
+        # Preserve other physical settings, if they are added later.
+        physical = d.setdefault("physical", {})
+        for axis in ("pan", "tilt"):
+            axis_settings = physical.setdefault(axis, {})
+            axis_settings.update(movement[axis])
+
         break
     else:
         return "Device not found.", 404
 
     devices.save()
-
     return redirect("/devices")
 
 
@@ -2308,7 +2349,7 @@ def save_midi_calibration():
         return jsonify({
             "error": (
                 "The highest reference-note must be higher"
-                "than the lowest reference-note."
+                " than the lowest reference-note."
             )
         }), 400
 
@@ -2663,9 +2704,15 @@ def client_connected(auth=None):
         {
             "connected": serial.connected,
             "handshake": serial.handshake
-        }
+        },
+        to=request.sid
     )
 
+    socketio.emit(
+        "dmx_state",
+        dmx_manager.current,
+        to=request.sid
+    )
 
 
 @app.route("/api/dmx/live-values", methods=["POST"])

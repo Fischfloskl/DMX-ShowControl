@@ -16,7 +16,7 @@
             15
         ],
         "min_interval_ms": 50,
-        "sensitivity": 208,
+        "sensitivity": 268,
         "source": "bass"
     },
     "reaction": {

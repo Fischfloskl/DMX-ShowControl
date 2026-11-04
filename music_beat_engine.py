@@ -66,7 +66,7 @@ class MusicBeatEngine:
 
             if "sensitivity" in values:
                 self._config["sensitivity"] = max(
-                    1, min(350, int(values["sensitivity"]))
+                    1, min(2000, int(values["sensitivity"]))
                 )
 
             if "min_interval_ms" in values:

@@ -463,6 +463,24 @@
         text-align: right;
     }
 
+    .dmx-mode-control {
+        display: flex;
+        gap: 6px;
+        margin: 10px 0 14px;
+    }
+
+    .dmx-mode-control button {
+        flex: 1;
+        margin: 0;
+        padding: 9px 5px;
+        font-size: 12px;
+    }
+
+    .dmx-mode-control button.active {
+        background: #465c76;
+        border-color: #718eae;
+    }
+
 </style>
 
 <body>
@@ -491,10 +509,36 @@
 
 
         <button id="addFixture">
-            + place Moving Head
+            + Place Moving Head
         </button>
 
-        <button id="addTruss">+ place truss</button>
+        <button id="addTwinBeam">
+            + Place Twinbeam
+        </button>
+
+        <button id="addStaticLamp">
+            + Place Static Lamp
+        </button>
+
+        <button id="addLedBar">
+            + Place LED Bar
+        </button>
+
+        <button id="addTruss">
+            + Place Truss
+        </button>
+
+        <button id="addWall">
+            + Place Wall
+        </button>
+
+        <button id="addStageFloor">
+            + Place Stage Floor
+        </button>
+
+        <button id="addCeiling">
+            + Place Ceiling
+        </button>
 
         <button id="deleteFixture">
             Delete
@@ -509,6 +553,7 @@
         </button>
 
         <button id="saveProject">Save</button>
+        <button id="resetCamera">Reset Camera</button>
 
         <!-- =================================================
              FIXTURES
@@ -569,6 +614,30 @@
         </div>
         <br>
         <br>
+
+        <div id="shapeControls" style="display:none; margin-top:18px;">
+            <h2>Shape</h2>
+
+            <label>
+                Width / Length
+                <input id="shapeWidth" type="number" min="0.1" step="0.1" value="10">
+            </label>
+
+            <label>
+                Height / Section
+                <input id="shapeHeight" type="number" min="0.05" step="0.05" value="0.32">
+            </label>
+
+            <label id="shapeDepthLabel">
+                Depth
+                <input id="shapeDepth" type="number" min="0.05" step="0.1" value="0.16">
+            </label>
+
+            <label>
+                Surface
+                <input id="shapeColor" type="color" value="#2a3038">
+            </label>
+        </div>
 
         <!-- =================================================
              MOVEMENT
@@ -686,14 +755,51 @@
         </label>
 
 
-        <input
-            id="beamAngle"
-            type="range"
-            min="1"
-            max="60"
-            step="1"
-            value="20"
-        >
+        <div id="standardBeamAngleControl">
+            <label>
+                Beam Angle
+                <span class="value" id="angleValue">20°</span>
+            </label>
+
+            <input
+                id="beamAngle"
+                type="range"
+                min="1"
+                max="60"
+                step="1"
+                value="20"
+            >
+        </div>
+
+        <div id="twinBeamAngleControls" style="display:none;">
+            <h3>Twinbeam Settings</h3>
+
+            <label>
+                Wash Angle
+                <span class="value" id="washAngleValue">25°</span>
+            </label>
+            <input
+                id="washAngle"
+                type="range"
+                min="1"
+                max="60"
+                step="1"
+                value="25"
+            >
+
+            <label>
+                Beam Angle
+                <span class="value" id="twinBeamAngleValue">10°</span>
+            </label>
+            <input
+                id="twinBeamAngle"
+                type="range"
+                min="1"
+                max="60"
+                step="1"
+                value="10"
+            >
+        </div>
         <!-- =================================================
         DMX / DEVICES
         ================================================= -->
@@ -701,6 +807,24 @@
         <h2>
             DMX / Devices
         </h2>
+
+        <div class="dmx-mode-control">
+            <button id="manualMode" class="active">
+                Manual
+            </button>
+
+            <button id="liveMode">
+                Live DMX
+            </button>
+        </div>
+
+        <div id="dmxModeStatus" style="
+            font-size: 11px;
+            color: #999;
+            margin-bottom: 12px;
+        ">
+            Manual Control
+        </div>
 
         <select id="deviceSelect">
 
@@ -802,8 +926,7 @@
         <div id="scene"></div>
 
         <div id="hint">
-
-            <a href="#" id="hintTranslate">G: Positioning</a>
+            <a href="#" id="hintTranslate">G: Move</a>
             ·
             <a href="#" id="hintScale">T: Scale</a>
             ·
@@ -811,10 +934,9 @@
             ·
             <a href="#" id="hintRotate">R: Rotate</a>
             ·
-            <a id="saveProject">Ctrl + S: Save</a>
+            <a href="#" id="hintSave">Ctrl + S: Save</a>
             ·
-            Right-click and drag: Camera
-
+            Left-drag: Orbit · Wheel: Zoom · Right-drag: Pan
         </div>
         
     </main>
@@ -847,7 +969,6 @@
     const initialProject = {{ project | tojson }};
     const availableDevices = {{ devices | tojson }};
 </script>
-
 <script
     type="module"
     src="{{ url_for('static', filename='js/main.js') }}"

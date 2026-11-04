@@ -49,16 +49,45 @@ class AudioAnalyzer:
     @staticmethod
     def list_devices():
         audio = pyaudio.PyAudio()
+
         try:
-            return [
-                {
+            devices = []
+            seen = set()
+
+            # Keep existing WASAPI loopback devices
+            for info in audio.get_loopback_device_info_generator():
+                index = int(info["index"])
+
+                devices.append({
+                    "index": index,
+                    "name": str(info["name"]),
+                    "sample_rate": int(info["defaultSampleRate"]),
+                    "channels": int(info["maxInputChannels"]),
+                    "type": "loopback",
+                })
+
+                seen.add(index)
+
+            # Add normal audio input devices (microphones, line-in, etc.)
+            for index in range(audio.get_device_count()):
+                info = audio.get_device_info_by_index(index)
+
+                if int(info.get("maxInputChannels", 0)) < 1:
+                    continue
+
+                if index in seen:
+                    continue
+
+                devices.append({
                     "index": int(info["index"]),
                     "name": str(info["name"]),
                     "sample_rate": int(info["defaultSampleRate"]),
                     "channels": int(info["maxInputChannels"]),
-                }
-                for info in audio.get_loopback_device_info_generator()
-            ]
+                    "type": "input",
+                })
+
+            return devices
+
         finally:
             audio.terminate()
 

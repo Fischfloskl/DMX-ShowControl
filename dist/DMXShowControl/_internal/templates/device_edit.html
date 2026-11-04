@@ -1,233 +1,167 @@
 {% if mode == "edit" %}{% extends "base.html" %}{% else %}{% extends "show_base.html" %}{% endif %}
 
-
 {% block content %}
 
-
-<h1>
-Edit device
-</h1>
-
-
+<h1>Edit device</h1>
 
 <div class="card">
+    <h3>{{ device.name }}</h3>
 
-<h3>
-{{ device.name }}
-</h3>
+    <form action="/devices/edit/save" method="post">
+        <input type="hidden" name="id" value="{{ device.id }}">
 
+        <div class="form-grid">
+            <div>
+                <label>Name</label>
+                <input class="btna" name="name" value="{{ device.name }}" required>
+            </div>
 
-<form action="/devices/edit/save" method="post">
+            <div>
+                <label>Start Address</label>
+                <input class="btna" type="number" name="start_channel"
+                       value="{{ device.start_channel }}" min="1" max="512" required>
+            </div>
 
+            <div>
+                <label>Channels</label>
+                <input class="btna" type="number" name="channels"
+                       value="{{ device.channels }}" min="1" max="512" required>
+            </div>
 
-<input
-type="hidden"
-name="id"
-value="{{ device.id }}">
-
-
-
-<div class="form-grid">
-
-
-<div>
-
-<label>
-Name
-</label>
-
-<input
-class="btna"
-name="name"
-value="{{ device.name }}"
-required>
-
-</div>
-
-
-
-<div>
-
-<label>
-Startadress
-</label>
-
-<input
-class="btna"
-type="number"
-name="start_channel"
-value="{{ device.start_channel }}"
-required>
-
-</div>
-
-
-
-<div>
-
-<label>
-Channels
-</label>
-
-<input
-class="btna"
-type="number"
-name="channels"
-value="{{ device.channels }}"
-required>
-
-</div>
-
-
-
-<div>
-
-<label>
-Identification Color
-</label>
-
-<input
-class="btna"
-name="color"
-type="color"
-style="height:50px;"
-value="{{ device.color }}">
-
-</div>
-
-
-</div>
-
-
-</div>
-
-
-
-
-
-
-<div class="card">
-    <h3>Channel Configuration</h3>
-
-    <p style="color:#999;">
-        Configure the function of each DMX channel. The DMX address
-        is calculated automatically from the start address.
-    </p>
-
-    <div class="form-grid">
-        {% for c in range(device.channels) %}
-        {% set channel_index = c + 1 %}
-        {% set current_function = device.channel_functions[c] if device.channel_functions is defined and c < device.channel_functions|length else 'Fader' %}
-
-        <div class="card">
-            <label style="font-weight: bold;">CH {{ device.start_channel + c }}</label>
-            <br>
-            <label for="channel_{{ channel_index }}">
-                Name
-            </label>
-
-            <input
-                class="btna"
-                id="channel_{{ channel_index }}"
-                name="channel_{{ channel_index }}"
-                value="{{ device.channel_names[c] if c < device.channel_names|length else 'CH' ~ channel_index }}"
-            >
-
-            <label for="function_{{ channel_index }}">
-                Function
-            </label>
-
-            <select
-                class="btna"
-                id="function_{{ channel_index }}"
-                name="function_{{ channel_index }}"
-                style="width:100%;"
-            >
-                <option value="Fader" {% if current_function == 'Fader' %}selected{% endif %}>Fader</option>
-                <option value="Disabled" {% if current_function == 'Disabled' %}selected{% endif %}>Disabled</option>
-                <option value="R1" {% if current_function == 'R1' %}selected{% endif %}>R1 – Red, Zone 1</option>
-                <option value="G1" {% if current_function == 'G1' %}selected{% endif %}>G1 – Green, Zone 1</option>
-                <option value="B1" {% if current_function == 'B1' %}selected{% endif %}>B1 – Blue, Zone 1</option>
-                <option value="W1" {% if current_function == 'W1' %}selected{% endif %}>W1 – White, Zone 1</option>
-
-                <option value="R2" {% if current_function == 'R2' %}selected{% endif %}>R2 – Red, Zone 2</option>
-                <option value="G2" {% if current_function == 'G2' %}selected{% endif %}>G2 – Green, Zone 2</option>
-                <option value="B2" {% if current_function == 'B2' %}selected{% endif %}>B2 – Blue, Zone 2</option>
-                <option value="W2" {% if current_function == 'W2' %}selected{% endif %}>W2 – White, Zone 2</option>
-
-                <option value="R3" {% if current_function == 'R3' %}selected{% endif %}>R3 – Red, Zone 3</option>
-                <option value="G3" {% if current_function == 'G3' %}selected{% endif %}>G3 – Green, Zone 3</option>
-                <option value="B3" {% if current_function == 'B3' %}selected{% endif %}>B3 – Blue, Zone 3</option>
-                <option value="W3" {% if current_function == 'W3' %}selected{% endif %}>W3 – White, Zone 3</option>
-            </select>
+            <div>
+                <label>Identification Color</label>
+                <input class="btna" name="color" type="color"
+                       style="height:50px;" value="{{ device.color }}">
+            </div>
         </div>
-        {% endfor %}
     </div>
-</div>
 
+    {% set physical = device.get('physical', {}) %}
+    {% set pan = physical.get('pan', {}) %}
+    {% set tilt = physical.get('tilt', {}) %}
 
+    <div class="card">
+        <h3>Movement Settings</h3>
+        <p style="color:#999;">
+            Define the physical movement range. The start angle is the position
+            at DMX value 0; the end angle is the position at DMX value 255.
+            Use negative values where required.
+        </p>
 
+        <div class="form-grid">
+            <div>
+                <h4>Pan</h4>
+                <label for="pan_start_angle">Position at DMX 0 (°)</label>
+                <input class="btna" type="number" step="0.1"
+                       id="pan_start_angle" name="pan_start_angle"
+                       value="{{ pan.get('start_angle', 0) }}">
+                <label for="pan_end_angle">Position at DMX 255 (°)</label>
+                <input class="btna" type="number" step="0.1"
+                       id="pan_end_angle" name="pan_end_angle"
+                       value="{{ pan.get('end_angle', 0) }}">
+            </div>
 
+            <div>
+                <h4>Tilt</h4>
+                <label for="tilt_start_angle">Position at DMX 0 (°)</label>
+                <input class="btna" type="number" step="0.1"
+                       id="tilt_start_angle" name="tilt_start_angle"
+                       value="{{ tilt.get('start_angle', 0) }}">
+                <label for="tilt_end_angle">Position at DMX 255 (°)</label>
+                <input class="btna" type="number" step="0.1"
+                       id="tilt_end_angle" name="tilt_end_angle"
+                       value="{{ tilt.get('end_angle', 0) }}">
+            </div>
+        </div>
+    </div>
 
+    <div class="card">
+        <h3>Channel Configuration</h3>
+        <p style="color:#999;">
+            Configure the function of each DMX channel. The DMX address
+            is calculated automatically from the start address.
+        </p>
 
-<div class="card">
+        <div class="form-grid">
+            {% for c in range(device.channels) %}
+                {% set channel_index = c + 1 %}
+                {% set current_function = device.channel_functions[c] if device.channel_functions is defined and c < device.channel_functions|length else 'Fader' %}
 
+                <div class="card">
+                    <label style="font-weight:bold;">CH {{ device.start_channel + c }}</label>
 
-<div class="scene-actions">
+                    <label for="channel_{{ channel_index }}">Name</label>
+                    <input class="btna"
+                           id="channel_{{ channel_index }}"
+                           name="channel_{{ channel_index }}"
+                           value="{{ device.channel_names[c] if c < device.channel_names|length else 'CH' ~ channel_index }}">
 
+                    <label for="function_{{ channel_index }}">Function</label>
+                    <select class="btna"
+                            id="function_{{ channel_index }}"
+                            name="function_{{ channel_index }}"
+                            style="width:100%;">
 
-<button
-class="btn-success save-button"
-type="submit">
+                        <optgroup label="General">
+                            <option value="Fader" {% if current_function == 'Fader' %}selected{% endif %}>Fader</option>
+                            <option value="Disabled" {% if current_function == 'Disabled' %}selected{% endif %}>Disabled</option>
+                            <option value="Dimmer" {% if current_function == 'Dimmer' %}selected{% endif %}>Dimmer</option>
+                            <option value="Strobe" {% if current_function == 'Strobe' %}selected{% endif %}>Strobe</option>
+                        </optgroup>
 
-Save
+                        <optgroup label="Movement / Beam">
+                            <option value="Pan" {% if current_function == 'Pan' %}selected{% endif %}>Pan</option>
+                            <option value="Tilt" {% if current_function == 'Tilt' %}selected{% endif %}>Tilt</option>
+                            <option value="Beam Angle" {% if current_function == 'Beam Angle' %}selected{% endif %}>Beam Angle</option>
+                            <option value="Zoom" {% if current_function == 'Zoom' %}selected{% endif %}>Zoom</option>
+                            <option value="Focus" {% if current_function == 'Focus' %}selected{% endif %}>Focus</option>
+                        </optgroup>
 
-</button>
+                        <optgroup label="Color Zone 1">
+                            <option value="R1" {% if current_function == 'R1' %}selected{% endif %}>Red</option>
+                            <option value="G1" {% if current_function == 'G1' %}selected{% endif %}>Green</option>
+                            <option value="B1" {% if current_function == 'B1' %}selected{% endif %}>Blue</option>
+                            <option value="W1" {% if current_function == 'W1' %}selected{% endif %}>White</option>
+                        </optgroup>
 
+                        <optgroup label="Color Zone 2">
+                            <option value="R2" {% if current_function == 'R2' %}selected{% endif %}>Red</option>
+                            <option value="G2" {% if current_function == 'G2' %}selected{% endif %}>Green</option>
+                            <option value="B2" {% if current_function == 'B2' %}selected{% endif %}>Blue</option>
+                            <option value="W2" {% if current_function == 'W2' %}selected{% endif %}>White</option>
+                        </optgroup>
 
-<button
-type="button"
-class="btna"
-onclick="window.location.href='/devices'">
+                        <optgroup label="Color Zone 3">
+                            <option value="R3" {% if current_function == 'R3' %}selected{% endif %}>Red</option>
+                            <option value="G3" {% if current_function == 'G3' %}selected{% endif %}>Green</option>
+                            <option value="B3" {% if current_function == 'B3' %}selected{% endif %}>Blue</option>
+                            <option value="W3" {% if current_function == 'W3' %}selected{% endif %}>White</option>
+                        </optgroup>
+                    </select>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
 
-Cancel
+    <div class="card">
+        <div class="scene-actions">
+            <button class="btn-success save-button" type="submit">Save</button>
 
-</button>
+            <button type="button" class="btna"
+                    onclick="window.location.href='/devices'">Cancel</button>
 
-<button
-class="btn-danger"
-type="button"
-style="text-decoration:none;"
-onclick="deleteDevice('{{ device.id }}')">
+            <button class="btn-danger" type="button"
+                    onclick="deleteDevice('{{ device.id }}')">Delete</button>
+        </div>
+    </div>
+    </form>
 
-Delete
-
-</button>
-
-<script>
-
-function deleteDevice(id){
-
-    if(confirm("Do you really want to delete this device?")){
-
-        window.location.href =
-            "/devices/delete?id=" + id;
-
+    <script>
+    function deleteDevice(id) {
+        if (confirm("Do you really want to delete this device?")) {
+            window.location.href = "/devices/delete?id=" + id;
+        }
     }
-
-}
-
-</script>
-
-</div>
-
-
-</div>
-
-
-
-</form>
-
-
+    </script>
 
 {% endblock %}

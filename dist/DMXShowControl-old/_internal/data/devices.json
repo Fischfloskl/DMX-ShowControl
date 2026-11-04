@@ -1,0 +1,116 @@
+{
+    "type": "devices",
+    "version": 2,
+    "data": [
+        {
+            "id": 1,
+            "name": "MH 1",
+            "start_channel": 1,
+            "channels": 21,
+            "color": "#ffa200",
+            "channel_names": [
+                "pan",
+                "CH2",
+                "tilt",
+                "CH4",
+                "tilt turn",
+                "motor speed",
+                "master",
+                "Wash r",
+                "Wash g",
+                "Wash b",
+                "wash w",
+                "beam r",
+                "beam g",
+                "beam b",
+                "beam w",
+                "strobe",
+                "motor macro",
+                "macro speed",
+                "light macro",
+                "macro speed",
+                "reset after 5 sek"
+            ],
+            "channel_functions": [
+                "Pan",
+                "Disabled",
+                "Tilt",
+                "Disabled",
+                "Fader",
+                "Fader",
+                "Dimmer",
+                "R1",
+                "G1",
+                "B1",
+                "W1",
+                "R2",
+                "G2",
+                "B2",
+                "W2",
+                "Fader",
+                "Fader",
+                "Fader",
+                "Fader",
+                "Fader",
+                "Disabled"
+            ],
+            "physical": {
+                "pan": {
+                    "start_angle": 0.0,
+                    "end_angle": 450.0,
+                    "invert": false
+                },
+                "tilt": {
+                    "start_angle": 90.0,
+                    "end_angle": 450.0,
+                    "invert": false
+                }
+            },
+            "visualizer": {
+                "model": "moving_head",
+                "emitters": [],
+                "color_zones": [],
+                "channel_functions": []
+            }
+        },
+        {
+            "id": 2,
+            "name": "wash 1",
+            "start_channel": 26,
+            "channels": 5,
+            "color": "#583757",
+            "channel_names": [
+                "R",
+                "G",
+                "B",
+                "Master",
+                "Effects"
+            ],
+            "channel_functions": [
+                "R1",
+                "G1",
+                "B1",
+                "Dimmer",
+                "Fader"
+            ],
+            "physical": {
+                "pan": {
+                    "start_angle": 0.0,
+                    "end_angle": 0.0,
+                    "invert": false
+                },
+                "tilt": {
+                    "start_angle": 0.0,
+                    "end_angle": 0.0,
+                    "invert": false
+                }
+            },
+            "visualizer": {
+                "model": "moving_head",
+                "emitters": [],
+                "color_zones": [],
+                "channel_functions": []
+            }
+        }
+    ]
+}

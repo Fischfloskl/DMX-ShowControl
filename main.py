@@ -9,7 +9,7 @@ from pathlib import Path
 # --------------------------------------------------
 # Logging and standard stream initialization
 # --------------------------------------------------
-"""# --> remove for PyInstaller exe
+"""# --> remove " for PyInstaller exe
 if getattr(sys, "frozen", False):
     BASE_DIR = Path(sys.executable).resolve().parent
 else:
@@ -25,8 +25,8 @@ sys.stderr = _log
 
 # Prevent input() from accessing a missing console
 if sys.stdin is None:
-    sys.stdin = open(os.devnull, "r")"""
-
+    sys.stdin = open(os.devnull, "r")#----
+"""
 print("MAIN START")
 
 # --------------------------------------------------

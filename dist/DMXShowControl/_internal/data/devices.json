@@ -1,6 +1,6 @@
 {
     "type": "devices",
-    "version": 1,
+    "version": 2,
     "data": [
         {
             "id": 1,
@@ -32,13 +32,13 @@
                 "reset after 5 sek"
             ],
             "channel_functions": [
-                "Fader",
+                "Pan",
+                "Disabled",
+                "Tilt",
                 "Disabled",
                 "Fader",
-                "Disabled",
                 "Fader",
-                "Fader",
-                "Fader",
+                "Dimmer",
                 "R1",
                 "G1",
                 "B1",
@@ -53,7 +53,25 @@
                 "Fader",
                 "Fader",
                 "Disabled"
-            ]
+            ],
+            "physical": {
+                "pan": {
+                    "start_angle": 0.0,
+                    "end_angle": 450.0,
+                    "invert": false
+                },
+                "tilt": {
+                    "start_angle": 90.0,
+                    "end_angle": 450.0,
+                    "invert": false
+                }
+            },
+            "visualizer": {
+                "model": "moving_head",
+                "emitters": [],
+                "color_zones": [],
+                "channel_functions": []
+            }
         },
         {
             "id": 2,
@@ -72,9 +90,27 @@
                 "R1",
                 "G1",
                 "B1",
-                "Fader",
+                "Dimmer",
                 "Fader"
-            ]
+            ],
+            "physical": {
+                "pan": {
+                    "start_angle": 0.0,
+                    "end_angle": 0.0,
+                    "invert": false
+                },
+                "tilt": {
+                    "start_angle": 0.0,
+                    "end_angle": 0.0,
+                    "invert": false
+                }
+            },
+            "visualizer": {
+                "model": "moving_head",
+                "emitters": [],
+                "color_zones": [],
+                "channel_functions": []
+            }
         }
     ]
 }

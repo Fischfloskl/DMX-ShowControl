@@ -539,9 +539,9 @@ class AudioSequenceManager:
         if (
             isinstance(sensitivity, bool)
             or not isinstance(sensitivity, (int, float))
-            or not 1 <= sensitivity <= 350
+            or not 1 <= sensitivity <= 2000
         ):
-            raise ValueError("Sensitivity must be between 1 and 350.")
+            raise ValueError("Sensitivity must be between 1 and 2000.")
 
         interval = settings.get("min_interval_ms", 120)
         if (
