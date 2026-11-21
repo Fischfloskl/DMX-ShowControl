@@ -19,6 +19,8 @@ class DMXManager:
                 for channel in range(1, 513)
             }
 
+            self.broadcast_state()
+
         return result
 
 

@@ -23,6 +23,32 @@ scene.background =
 let projectChanged = false;
 
 
+const DMX_SEND_INTERVAL = 1000 / 60;
+
+let lastSentDMXState = {};
+let lastDMXSendTime = 0;
+let liveDMXSendTimer = null;
+
+function startLiveDMXSending() {
+    if (liveDMXSendTimer !== null) return;
+
+    liveDMXSendTimer = setInterval(() => {
+        if (dmxMode !== "live" || !socket.connected) return;
+
+        const currentDMXValues = buildVisualizerDMXState();
+        sendVisualizerDMX(currentDMXValues);
+
+    }, DMX_SEND_INTERVAL);
+}
+
+function stopLiveDMXSending() {
+    if (liveDMXSendTimer === null) return;
+
+    clearInterval(liveDMXSendTimer);
+    liveDMXSendTimer = null;
+}
+
+
 // --------------------------------------------------
 // Socket.IO / Live DMX
 // --------------------------------------------------
@@ -33,17 +59,38 @@ let liveDMXState = {};
 
 socket.on("connect", () => {
     console.log("Visualizer: Socket.IO connected");
+    if (dmxMode === "live") {
+        lastSentDMXState = {};
+    }
 });
 
 socket.on("disconnect", () => {
     console.log("Visualizer: Socket.IO disconnected");
 });
 
+let liveDMXUpdatePending = false;
+
 socket.on("dmx_state", (state) => {
+
+    // Always keep the newest DMX state
     liveDMXState = state || {};
 
-    // Debug output
-    console.log("Live DMX state received:", liveDMXState);
+    if (dmxMode !== "live" || liveDMXUpdatePending) {
+        return;
+    }
+
+    liveDMXUpdatePending = true;
+
+    requestAnimationFrame(() => {
+
+        liveDMXUpdatePending = false;
+
+        if (dmxMode === "live") {
+            applyLiveDMXToFixtures();
+        }
+
+    });
+
 });
 
 // ============================================================
@@ -480,6 +527,423 @@ function getDeviceDefinition(deviceId) {
     ) || null;
 }
 
+function getColorRGB(color) {
+    const hex = String(color || "#000000").replace("#", "");
+
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+        return { r: 0, g: 0, b: 0 };
+    }
+
+    return {
+        r: parseInt(hex.substring(0, 2), 16),
+        g: parseInt(hex.substring(2, 4), 16),
+        b: parseInt(hex.substring(4, 6), 16)
+    };
+}
+
+
+function angleToDMX(angle, settings) {
+    const min = Number(settings?.start_angle ?? 0);
+    const max = Number(settings?.end_angle ?? 450);
+
+    let value = (Number(angle) - min) / (max - min || 1) * 255;
+
+    value = Math.max(0, Math.min(255, value));
+
+    if (settings?.invert === true) {
+        value = 255 - value;
+    }
+
+    return Math.round(value);
+}
+
+function buildVisualizerDMXState() {
+    const values = {};
+
+    fixtures.forEach(fixture => {
+        if (!Array.isArray(fixture.devices)) return;
+
+        fixture.devices.forEach(assignment => {
+            const definition = getDeviceDefinition(assignment.device_id);
+            if (!definition) return;
+
+            const startChannel = Number(definition.start_channel ?? 1);
+
+            const visualizerFunctions =
+                definition.visualizer?.channel_functions;
+
+            const functions =
+                Array.isArray(visualizerFunctions) &&
+                visualizerFunctions.length > 0
+                    ? visualizerFunctions
+                    : (definition.channel_functions || []);
+
+            functions.forEach((channelFunction, index) => {
+                const functionName = String(channelFunction)
+                    .trim()
+                    .toLowerCase();
+
+                const localChannel = index + 1;
+                const globalChannel = startChannel + index;
+
+                let value = assignment.channels?.[localChannel];
+
+                // Pan
+                if (functionName === "pan") {
+                    value = angleToDMX(
+                        fixture.pan,
+                        definition.physical?.pan
+                    );
+                }
+
+                // Tilt
+                else if (functionName === "tilt") {
+                    value = angleToDMX(
+                        fixture.tilt,
+                        definition.physical?.tilt
+                    );
+                }
+
+                // Intensity / Dimmer
+                else if (
+                    functionName === "dimmer" ||
+                    functionName === "intensity"
+                ) {
+                    value = assignment.channels?.[localChannel] ?? 0;
+                }
+
+                // RGB color channels
+                else {
+                    const match = functionName.match(/^([rgbw])(\d+)$/);
+
+                    if (match) {
+                        const colorChannel = match[1];
+                        const zone = Number(match[2]);
+
+                        const color = zone === 2
+                            ? (fixture.colorBeam || fixture.color)
+                            : (fixture.colorWash || fixture.color);
+
+                        const rgb = getColorRGB(color);
+
+                        if (colorChannel === "r") value = rgb.r;
+                        if (colorChannel === "g") value = rgb.g;
+                        if (colorChannel === "b") value = rgb.b;
+
+                        if (colorChannel === "w") {
+                            value = assignment.channels?.[localChannel] ?? 0;
+                        }
+                    }
+                }
+
+                if (value === undefined || value === null) return;
+
+                value = Number(value);
+
+                if (!Number.isFinite(value)) return;
+
+                values[globalChannel] = Math.max(
+                    0,
+                    Math.min(255, Math.round(value))
+                );
+            });
+        });
+    });
+
+    return values;
+}
+
+function sendVisualizerDMX(values) {
+    if (dmxMode !== "live" || !socket.connected) return;
+
+    const changed = {};
+
+    for (const [channel, value] of Object.entries(values)) {
+        const ch = Number(channel);
+        const val = Number(value);
+
+        if (!Number.isInteger(ch) || ch < 1 || ch > 512) continue;
+        if (!Number.isFinite(val)) continue;
+
+        const clamped = Math.max(0, Math.min(255, Math.round(val)));
+
+        if (lastSentDMXState[ch] !== clamped) {
+            changed[ch] = clamped;
+        }
+    }
+
+    if (Object.keys(changed).length === 0) return;
+
+    socket.emit("visualizer_dmx_update", changed);
+
+    Object.assign(lastSentDMXState, changed);
+}
+
+
+// ============================================================
+// DMX MODE CONTROL
+// ============================================================
+
+let dmxMode = "manual";
+
+const manualModeButton =
+    document.getElementById("manualMode");
+
+const liveModeButton =
+    document.getElementById("liveMode");
+
+const dmxModeStatus =
+    document.getElementById("dmxModeStatus");
+
+const manualControls = [
+    "pan",
+    "tilt",
+    "color",
+    "washColor",
+    "beamColor",
+    "intensity",
+    "beamAngle",
+    "washAngle",
+    "twinBeamAngle"
+];
+
+function setDMXMode(mode) {
+    dmxMode = mode;
+    const isLive = mode === "live";
+
+    manualModeButton.classList.toggle("active", !isLive);
+    liveModeButton.classList.toggle("active", isLive);
+
+    dmxModeStatus.textContent = isLive
+        ? "Live DMX Control"
+        : "Manual Control";
+
+    if (isLive) {
+        applyLiveDMXToFixtures();
+
+        // Force a complete initial synchronization
+        lastSentDMXState = {};
+
+        startLiveDMXSending();
+    } else {
+        stopLiveDMXSending();
+    }
+}
+
+// Button events
+
+manualModeButton.addEventListener(
+    "click",
+    () => setDMXMode("manual")
+);
+
+liveModeButton.addEventListener(
+    "click",
+    () => setDMXMode("live")
+);
+
+
+// Initial mode
+
+setDMXMode("manual");
+// ============================================================
+// LIVE DMX -> FIXTURE MAPPING
+// ============================================================
+
+function getPhysicalAngle(device, axis, dmxValue) {
+
+    const settings =
+        device.physical?.[axis] || {};
+
+    let value = dmxValue;
+
+    if (settings.invert === true) {
+        value = 255 - value;
+    }
+
+    const startAngle =
+        Number(settings.start_angle ?? 0);
+
+    const endAngle =
+        Number(settings.end_angle ?? 0);
+
+    return startAngle +
+        (endAngle - startAngle) * (value / 255);
+}
+
+
+function applyLiveDMXToFixtures() {
+
+    if (!Array.isArray(fixtures)) {
+        return;
+    }
+
+    // Read one DMX channel safely
+    function getDMXValue(channel) {
+
+        const rawValue = liveDMXState[channel];
+
+        if (rawValue === undefined) {
+            return null;
+        }
+
+        const value = Number(rawValue);
+
+        if (!Number.isFinite(value)) {
+            return null;
+        }
+
+        return Math.max(0, Math.min(255, value));
+    }
+
+
+    // Convert RGBW channels into a CSS color.
+    // White is added to all three RGB components.
+    function getZoneColor(functions, startChannel, zone) {
+
+        const components = {
+            r: 0,
+            g: 0,
+            b: 0,
+            w: 0
+        };
+
+        let hasData = false;
+
+        functions.forEach((channelFunction, index) => {
+
+            const functionName =
+                String(channelFunction).trim().toUpperCase();
+
+            const match = functionName.match(/^([RGBW])(\d+)$/);
+
+            if (!match || Number(match[2]) !== zone) {
+                return;
+            }
+
+            const channel = startChannel + index;
+            const value = getDMXValue(channel);
+
+            if (value === null) {
+                return;
+            }
+
+            components[match[1].toLowerCase()] = value;
+            hasData = true;
+        });
+
+        if (!hasData) {
+            return null;
+        }
+
+        const r = Math.min(255, components.r + components.w);
+        const g = Math.min(255, components.g + components.w);
+        const b = Math.min(255, components.b + components.w);
+
+        const toHex = value =>
+            Math.round(value).toString(16).padStart(2, "0");
+
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+
+    fixtures.forEach(fixture => {
+
+        if (!Array.isArray(fixture.devices)) {
+            return;
+        }
+
+        let changed = false;
+
+        fixture.devices.forEach(assignment => {
+
+            const definition =
+                getDeviceDefinition(assignment.device_id);
+
+            if (!definition) {
+                return;
+            }
+
+            const functions =
+                definition.visualizer?.channel_functions?.length
+                    ? definition.visualizer.channel_functions
+                    : definition.channel_functions || [];
+
+            // Always use the device's configured start address
+            const startChannel =
+                Number(definition.start_channel ?? 1);
+
+            functions.forEach((channelFunction, index) => {
+
+                const functionName =
+                    String(channelFunction).trim().toLowerCase();
+
+                if (
+                    functionName !== "pan" &&
+                    functionName !== "tilt"
+                ) {
+                    return;
+                }
+
+                const dmxChannel = startChannel + index;
+                const value = getDMXValue(dmxChannel);
+
+                if (value === null) {
+                    return;
+                }
+
+                const angle = getPhysicalAngle(
+                    definition,
+                    functionName,
+                    value
+                );
+
+                if (functionName === "pan" && fixture.pan !== angle) {
+                    fixture.pan = angle;
+                    changed = true;
+                }
+
+                if (functionName === "tilt" && fixture.tilt !== angle) {
+                    fixture.tilt = angle;
+                    changed = true;
+                }
+            });
+
+
+            // TwinBeam color zones
+            if (fixture.type === "twinbeam") {
+
+                const washColor =
+                    getZoneColor(functions, startChannel, 1);
+
+                const beamColor =
+                    getZoneColor(functions, startChannel, 2);
+
+                if (
+                    washColor !== null &&
+                    fixture.colorWash !== washColor
+                ) {
+                    fixture.colorWash = washColor;
+                    changed = true;
+                }
+
+                if (
+                    beamColor !== null &&
+                    fixture.colorBeam !== beamColor
+                ) {
+                    fixture.colorBeam = beamColor;
+                    changed = true;
+                }
+            }
+
+        });
+
+        if (changed) {
+            fixture.update();
+        }
+
+    });
+}
 
 // ============================================================
 // DMX DEVICE HINZUFÜGEN
@@ -590,396 +1054,252 @@ document.getElementById(
 // DMX DEVICES ANZEIGEN
 // ============================================================
 
+
 function renderDeviceAssignments() {
 
-    const container =
-        document.getElementById(
-            "deviceAssignments"
-        );
-
+    const container = document.getElementById(
+        "deviceAssignments"
+    );
 
     container.innerHTML = "";
-
 
     if (!selectedFixture) {
         return;
     }
 
+    // Functions that are controlled by the visualizer
+    // or are not meant to have a manual fader.
+    const excludedFunctions = [
+        "disabled",
+        "pan",
+        "tilt",
+        "dimmer",
+        "beamangle",
+        "beam_angle",
+        "beam angle"
+    ];
+
+    // RGB / RGBW zones, e.g. R1, G1, B1, W1, R2...
+    const isRGBZone = functionName => {
+        return /^[rgbw]\d+$/.test(functionName);
+    };
 
     selectedFixture.devices.forEach(
-
         (assignment, deviceIndex) => {
 
-            const definition =
-                getDeviceDefinition(
-                    assignment.device_id
-                );
-
+            const definition = getDeviceDefinition(
+                assignment.device_id
+            );
 
             if (!definition) {
                 return;
             }
 
+            // Ensure channel storage exists
+            if (
+                !assignment.channels ||
+                typeof assignment.channels !== "object"
+            ) {
+                assignment.channels = {};
+            }
 
-            const wrapper =
-                document.createElement(
-                    "div"
-                );
-
-
-            wrapper.className =
-                "device-assignment";
+            const wrapper = document.createElement("div");
+            wrapper.className = "device-assignment";
 
 
             // ----------------------------------------
             // HEADER
             // ----------------------------------------
 
-            const header =
-                document.createElement(
-                    "div"
+            const header = document.createElement("div");
+            header.className = "device-header";
+
+            const title = document.createElement("strong");
+            title.textContent = definition.name;
+
+            const removeButton = document.createElement("button");
+            removeButton.textContent = "×";
+            removeButton.title = "Remove device";
+
+            removeButton.addEventListener("click", () => {
+
+                beginUndoAction();
+
+                selectedFixture.devices.splice(
+                    deviceIndex,
+                    1
                 );
 
+                renderDeviceAssignments();
 
-            header.className =
-                "device-header";
+                markProjectChanged();
 
+                endUndoAction();
 
-            const title =
-                document.createElement(
-                    "strong"
-                );
+            });
 
+            header.appendChild(title);
+            header.appendChild(removeButton);
 
-            title.textContent =
-                definition.name;
-
-
-            const removeButton =
-                document.createElement(
-                    "button"
-                );
-
-
-            removeButton.textContent =
-                "×";
-
-
-            removeButton.addEventListener(
-                "click",
-                () => {
-
-                    beginUndoAction();
-
-
-                    selectedFixture.devices.splice(
-                        deviceIndex,
-                        1
-                    );
-
-
-                    renderDeviceAssignments();
-
-                    markProjectChanged();
-
-                    endUndoAction();
-
-                }
-            );
-
-
-            header.appendChild(
-                title
-            );
-
-            header.appendChild(
-                removeButton
-            );
-
-            wrapper.appendChild(
-                header
-            );
+            wrapper.appendChild(header);
 
 
             // ----------------------------------------
-            // START CHANNEL
+            // CHANNEL FUNCTIONS
             // ----------------------------------------
 
-            const startLabel =
-                document.createElement(
-                    "label"
-                );
+            const channelFunctions =
+                definition.visualizer?.channel_functions ||
+                definition.channel_functions ||
+                [];
 
+            const channelsContainer = document.createElement("div");
+            channelsContainer.className = "device-channels";
 
-            startLabel.textContent =
-                "Start Channel";
-
-
-            const startInput =
-                document.createElement(
-                    "input"
-                );
-
-
-            startInput.type =
-                "number";
-
-            startInput.min =
-                "1";
-
-            startInput.max =
-                "512";
-
-            startInput.value =
-                assignment.start_channel;
-
-
-            startInput.className =
-                "device-start-channel";
-
-
-            startInput.addEventListener(
-                "focus",
-                () => {
-                    beginUndoAction();
-                }
-            );
-
-
-            startInput.addEventListener(
-                "blur",
-                () => {
-                    endUndoAction();
-                }
-            );
-
-
-            startInput.addEventListener(
-                "input",
-                () => {
-
-                    let value =
-                        parseInt(
-                            startInput.value
-                        );
-
-
-                    if (
-                        Number.isNaN(value)
-                    ) {
-
-                        return;
-
-                    }
-
-
-                    value =
-                        Math.max(
-                            1,
-                            Math.min(
-                                512,
-                                value
-                            )
-                        );
-
-
-                    assignment.start_channel =
-                        value;
-
-
-                    markProjectChanged();
-
-                }
-            );
-
-
-            wrapper.appendChild(
-                startLabel
-            );
-
-            wrapper.appendChild(
-                startInput
-            );
-
-
-            // ----------------------------------------
-            // CHANNELS
-            // ----------------------------------------
-
-            const channelsContainer =
-                document.createElement(
-                    "div"
-                );
-
-
-            channelsContainer.className =
-                "device-channels";
-
+            let visibleChannels = 0;
 
             for (
-                let channel = 1;
-                channel <= definition.channels;
-                channel++
+                let index = 0;
+                index < definition.channels;
+                index++
             ) {
 
+                const functionName = String(
+                    channelFunctions[index] ?? "Disabled"
+                ).trim().toLowerCase();
+
+                // Skip functions controlled elsewhere
                 if (
-                    assignment.channels[channel] ===
-                    undefined
+                    excludedFunctions.includes(functionName) ||
+                    isRGBZone(functionName)
                 ) {
-
-                    assignment.channels[channel] =
-                        0;
-
+                    continue;
                 }
 
+                const channel = index + 1;
 
-                const row =
-                    document.createElement(
-                        "div"
-                    );
+                if (
+                    assignment.channels[channel] === undefined
+                ) {
+                    assignment.channels[channel] = 0;
+                }
 
-
-                row.className =
-                    "device-channel";
-
-
-                const number =
-                    document.createElement(
-                        "span"
-                    );
+                visibleChannels++;
 
 
-                number.className =
-                    "device-channel-number";
+                // ----------------------------------------
+                // FADER ROW
+                // ----------------------------------------
+
+                const row = document.createElement("div");
+                row.className = "device-channel";
+
+                row.style.display = "flex";
+                row.style.flexDirection = "column";
+                row.style.alignItems = "stretch";
+                row.style.gap = "3px";
+                row.style.marginBottom = "10px";
 
 
-                number.textContent =
-                    channel;
+                // Label
+                const labelRow = document.createElement("div");
+
+                labelRow.style.display = "flex";
+                labelRow.style.justifyContent = "space-between";
+                labelRow.style.alignItems = "center";
 
 
-                const name =
-                    document.createElement(
-                        "span"
-                    );
-
-
-                name.className =
-                    "device-channel-name";
-
+                const name = document.createElement("span");
+                name.className = "device-channel-name";
 
                 name.textContent =
-                    definition.channel_names?.[
-                        channel - 1
-                    ] ||
+                    definition.channel_names?.[index] ||
+                    functionName ||
                     `Channel ${channel}`;
 
 
-                const input =
-                    document.createElement(
-                        "input"
-                    );
+                const value = document.createElement("span");
+                value.className = "device-channel-number";
 
-
-                input.type =
-                    "number";
-
-                input.min =
-                    "0";
-
-                input.max =
-                    "255";
-
-                input.value =
+                value.textContent =
                     assignment.channels[channel];
 
 
-                input.addEventListener(
-                    "focus",
-                    () => {
-                        beginUndoAction();
-                    }
-                );
+                labelRow.appendChild(name);
+                labelRow.appendChild(value);
 
 
-                input.addEventListener(
-                    "blur",
-                    () => {
-                        endUndoAction();
-                    }
-                );
+                // Slider
+                const slider = document.createElement("input");
+
+                slider.type = "range";
+                slider.min = "0";
+                slider.max = "255";
+                slider.step = "1";
+
+                slider.value =
+                    assignment.channels[channel];
+
+                slider.style.width = "100%";
 
 
-                input.addEventListener(
-                    "input",
-                    () => {
+                slider.addEventListener("focus", () => {
+                    beginUndoAction();
+                });
 
-                        let value =
-                            parseInt(
-                                input.value
-                            );
+                slider.addEventListener("blur", () => {
+                    endUndoAction();
+                });
 
+                slider.addEventListener("input", () => {
 
-                        if (
-                            Number.isNaN(value)
-                        ) {
+                    const newValue = Number(slider.value);
 
-                            return;
+                    assignment.channels[channel] = newValue;
 
-                        }
+                    value.textContent = newValue;
 
+                    markProjectChanged();
 
-                        value =
-                            Math.max(
-                                0,
-                                Math.min(
-                                    255,
-                                    value
-                                )
-                            );
+                });
 
 
-                        assignment.channels[channel] =
-                            value;
+                row.appendChild(labelRow);
+                row.appendChild(slider);
 
-
-                        markProjectChanged();
-
-                    }
-                );
-
-
-                row.appendChild(
-                    number
-                );
-
-                row.appendChild(
-                    name
-                );
-
-                row.appendChild(
-                    input
-                );
-
-
-                channelsContainer.appendChild(
-                    row
-                );
+                channelsContainer.appendChild(row);
 
             }
 
 
-            wrapper.appendChild(
-                channelsContainer
-            );
+            // ----------------------------------------
+            // EMPTY STATE
+            // ----------------------------------------
+
+            if (visibleChannels === 0) {
+
+                const emptyMessage = document.createElement("div");
+
+                emptyMessage.textContent =
+                    "No additional channels available.";
+
+                emptyMessage.style.fontSize = "12px";
+                emptyMessage.style.color = "#777";
+                emptyMessage.style.padding = "5px 0";
+
+                channelsContainer.appendChild(emptyMessage);
+
+            }
 
 
-            container.appendChild(
-                wrapper
-            );
+            wrapper.appendChild(channelsContainer);
+
+            container.appendChild(wrapper);
 
         }
     );
 }
+
 
 
 // ============================================================
@@ -998,6 +1318,10 @@ class MovingHead {
         this.pan = 0;
         this.tilt = 0;
         this.color = type === "static_lamp" ? "#ffd9a0" : "#ffffff";
+
+        // Independent TwinBeam colors
+        this.colorWash = "#ffffff";
+        this.colorBeam = "#ffffff";
         this.intensity = 5;
         this.angle = type === "led_bar" ? 40 : (type === "static_lamp" ? 26 : 20);
         this.beamAngleWash = 25;
@@ -1185,17 +1509,19 @@ class MovingHead {
 
         const emitterGroup = new THREE.Group();
 
-        // Position relative to the tilt group
         emitterGroup.position.set(x, y, 0);
 
-        // Opposite beam direction
         if (flipped) {
             emitterGroup.rotation.z = Math.PI;
         }
 
+        const initialColor = name === "wash"
+            ? this.colorWash
+            : this.colorBeam;
+
         const lensMaterial = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(this.color),
-            emissive: new THREE.Color(this.color),
+            color: new THREE.Color(initialColor),
+            emissive: new THREE.Color(initialColor),
             emissiveIntensity: 2,
             roughness: 0.4,
             metalness: 0
@@ -1209,12 +1535,14 @@ class MovingHead {
         lens.rotation.x = Math.PI / 2;
         emitterGroup.add(lens);
 
-        // Use the SAME beam implementation as all other fixtures
         const beam = this.createBeam(angle, 0);
+
+        beam.material.uniforms.uColor.value.set(initialColor);
+
         emitterGroup.add(beam);
 
         const light = new THREE.SpotLight(
-            0xffffff,
+            new THREE.Color(initialColor),
             this.intensity,
             globalBeamLength,
             THREE.MathUtils.degToRad(angle) / 2,
@@ -1247,27 +1575,32 @@ class MovingHead {
         };
     }
 
-
     updateTwinBeam() {
 
         this.tiltGroup.updateWorldMatrix(true, true);
 
         for (const emitter of this.twinEmitters) {
 
-            const color = new THREE.Color(this.color);
+            const colorHex = emitter.name === "wash"
+                ? this.colorWash
+                : this.colorBeam;
 
-            // Common fixture color from the Color Picker
+            const color = new THREE.Color(colorHex);
+
+            // Lens color
             emitter.lensMaterial.color.copy(color);
             emitter.lensMaterial.emissive.copy(color);
 
             emitter.lensMaterial.emissiveIntensity =
                 0.8 + Math.max(0, this.intensity) * 0.6;
 
+            // Beam color
             emitter.beam.material.uniforms.uColor.value.copy(color);
 
             emitter.beam.material.uniforms.uOpacity.value =
                 Math.min(1.15, Math.max(0, this.intensity / 5));
 
+            // Spotlight color
             emitter.light.color.copy(color);
             emitter.light.intensity = this.intensity;
 
@@ -1276,7 +1609,6 @@ class MovingHead {
 
             const maxLength = Math.max(0.1, globalBeamLength);
 
-            // Rebuild beam if global length changes
             if (
                 emitter.beamLengthCache !== globalBeamLength ||
                 emitter.beamAngleCache !== emitter.angle
@@ -1310,7 +1642,6 @@ class MovingHead {
                 emitter.beamAngleCache = emitter.angle;
             }
 
-            // Calculate floor cutoff independently for each emitter
             emitter.group.updateWorldMatrix(true, false);
 
             const origin = new THREE.Vector3(0, 0, 0);
@@ -1344,11 +1675,7 @@ class MovingHead {
             emitter.light.distance = beamLength;
             emitter.light.position.set(0, 0, 0);
 
-            emitter.target.position.set(
-                0,
-                -beamLength,
-                0
-            );
+            emitter.target.position.set(0, -beamLength, 0);
 
             emitter.light.visible = this.intensity > 0;
         }
@@ -1908,6 +2235,12 @@ function restoreHistorySnapshot(
             fixture.color =
                 data.color ?? "#ffffff";
 
+            fixture.colorWash =
+                data.colorWash ?? data.color ?? "#ffffff";
+
+            fixture.colorBeam =
+                data.colorBeam ?? data.color ?? "#ffffff";
+
             fixture.intensity =
                 data.intensity ?? 5;
 
@@ -2224,6 +2557,12 @@ document.getElementById(
             color:
                 selectedFixture.color,
 
+            colorWash:
+                selectedFixture.colorWash,
+
+            colorBeam:
+                selectedFixture.colorBeam,
+
             intensity:
                 selectedFixture.intensity,
 
@@ -2291,6 +2630,12 @@ document.getElementById(
 
         selectedFixture.color =
             copiedSettings.color;
+
+        selectedFixture.colorWash =
+            copiedSettings.colorWash ?? copiedSettings.color ?? "#ffffff";
+
+        selectedFixture.colorBeam =
+            copiedSettings.colorBeam ?? copiedSettings.color ?? "#ffffff";
 
         selectedFixture.intensity =
             copiedSettings.intensity;
@@ -2572,17 +2917,39 @@ function updateControls() {
     const fixture = selectedFixture;
     const isTwinbeam = fixture.type === "twinbeam";
 
-    document.getElementById("standardBeamAngleControl").style.display = isTwinbeam ? "none" : "block";
-    document.getElementById("twinBeamAngleControls").style.display = isTwinbeam ? "block" : "none";
-    document.getElementById("washAngle").value = fixture.beamAngleWash;
-    document.getElementById("washAngleValue").textContent = `${fixture.beamAngleWash}°`;
-    document.getElementById("twinBeamAngle").value = fixture.beamAngleBeam;
-    document.getElementById("twinBeamAngleValue").textContent = `${fixture.beamAngleBeam}°`;
+    document.getElementById("standardBeamAngleControl").style.display =
+        isTwinbeam ? "none" : "block";
+
+    document.getElementById("twinBeamAngleControls").style.display =
+        isTwinbeam ? "block" : "none";
+
+    document.getElementById("standardColorControl").style.display =
+        isTwinbeam ? "none" : "block";
+
+    document.getElementById("twinBeamColorControls").style.display =
+        isTwinbeam ? "block" : "none";
+
+    document.getElementById("washAngle").value =
+        fixture.beamAngleWash;
+
+    document.getElementById("washAngleValue").textContent =
+        `${fixture.beamAngleWash}°`;
+
+    document.getElementById("twinBeamAngle").value =
+        fixture.beamAngleBeam;
+
+    document.getElementById("twinBeamAngleValue").textContent =
+        `${fixture.beamAngleBeam}°`;
+
     document.getElementById("pan").value = fixture.pan;
     document.getElementById("panValue").textContent = `${fixture.pan}°`;
+
     document.getElementById("tilt").value = fixture.tilt;
     document.getElementById("tiltValue").textContent = `${fixture.tilt}°`;
+
     document.getElementById("color").value = fixture.color;
+    document.getElementById("washColor").value = fixture.colorWash;
+    document.getElementById("beamColor").value = fixture.colorBeam;
     document.getElementById("intensity").value = fixture.intensity;
     document.getElementById("intensityValue").textContent = fixture.intensity;
     document.getElementById("beamAngle").value = fixture.angle;
@@ -2823,50 +3190,43 @@ tiltInput.addEventListener(
     }
 );
 
-
 // ============================================================
-// FARBE
+// COLOR CONTROLS
 // ============================================================
 
-const colorInput =
-    document.getElementById("color");
+function setupColorInput(inputId, property) {
 
-colorInput.addEventListener(
-    "focus",
-    () => {
+    const input = document.getElementById(inputId);
+
+    input.addEventListener("focus", () => {
         beginUndoAction();
-    }
-);
+    });
 
-colorInput.addEventListener(
-    "blur",
-    () => {
+    input.addEventListener("blur", () => {
         endUndoAction();
-    }
-);
+    });
 
-colorInput.addEventListener(
-
-    "input",
-
-    event => {
+    input.addEventListener("input", event => {
 
         if (!selectedFixture) {
             return;
         }
 
-
-        selectedFixture.color =
-            event.target.value;
-
+        selectedFixture[property] = event.target.value;
 
         selectedFixture.update();
 
         markProjectChanged();
+    });
+}
 
-    }
-);
 
+// Standard fixture color
+setupColorInput("color", "color");
+
+// TwinBeam colors
+setupColorInput("washColor", "colorWash");
+setupColorInput("beamColor", "colorBeam");
 
 // ============================================================
 // INTENSITÄT
@@ -3569,6 +3929,8 @@ function getProjectData() {
             pan: fixture.pan,
             tilt: fixture.tilt,
             color: fixture.color,
+            colorWash: fixture.colorWash,
+            colorBeam: fixture.colorBeam,
             intensity: fixture.intensity,
             angle: fixture.angle,
             beamAngleWash: fixture.beamAngleWash,
@@ -3906,6 +4268,12 @@ function loadInitialProject() {
 
             fixture.color =
                 data.color ?? "#ffffff";
+
+            fixture.colorWash =
+                data.colorWash ?? data.color ?? "#ffffff";
+
+            fixture.colorBeam =
+                data.colorBeam ?? data.color ?? "#ffffff";
 
 
             fixture.intensity =

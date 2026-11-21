@@ -2715,6 +2715,17 @@ def client_connected(auth=None):
     )
 
 
+@socketio.on("visualizer_dmx_update")
+def visualizer_dmx_update(values):
+
+    if not isinstance(values, dict):
+        return
+
+    if dmx_manager is None or not serial.connected:
+        return
+
+    dmx_manager.apply_values(values)
+
 @app.route("/api/dmx/live-values", methods=["POST"])
 def api_dmx_live_values():
     data = request.get_json(silent=True) or {}
