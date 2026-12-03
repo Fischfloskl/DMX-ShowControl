@@ -149,7 +149,8 @@ reference_checker = ReferenceChecker(
     sequence_manager,
     trigger_manager,
     fade_manager,
-    strobe_manager
+    strobe_manager,
+    audio_sequence_manager
 )
 
 trigger_engine = TriggerEngine(
@@ -1558,8 +1559,11 @@ def save_trigger():
     targets = request.form.getlist("action_target")
     keys = request.form.getlist("action_keys")
     operations = request.form.getlist("action_operation")
+    dmx_operations = request.form.getlist("dmx_operation")
 
     actions = []
+    audio_operation_index = 0
+    dmx_operation_index = 0
 
     for i, action_type in enumerate(types):
         action = {
@@ -1578,13 +1582,27 @@ def save_trigger():
 
         if action_type == "audio_sequence":
             operation = (
-                operations[i]
-                if i < len(operations)
+                operations[audio_operation_index]
+                if audio_operation_index < len(operations)
                 else "start"
             )
+            audio_operation_index += 1
 
             if operation not in ("start", "stop"):
                 operation = "start"
+
+            action["operation"] = operation
+
+        elif action_type == "dmx_clear":
+            operation = (
+                dmx_operations[dmx_operation_index]
+                if dmx_operation_index < len(dmx_operations)
+                else "stop_all"
+            )
+            dmx_operation_index += 1
+
+            if operation not in ("stop_all", "clear_dmx"):
+                operation = "stop_all"
 
             action["operation"] = operation
 
@@ -3163,6 +3181,18 @@ def audio_devices():
 def audio_status():
     return jsonify(audio_analyzer.get_state())
 
+@app.post("/api/audio-sequences/stop")
+def audio_sequences_stop():
+    try:
+        data = request.get_json(silent=True) or {}
+        return jsonify(stop_audio_sequence(data.get("sequence_id")))
+    except Exception:
+        app.logger.exception("Failed to stop audio sequence")
+        return jsonify({
+            "success": False,
+            "error": "Failed to stop audio sequence.",
+        }), 500
+
 
 @app.post("/api/audio/start")
 def audio_start():
@@ -3657,10 +3687,19 @@ def start_audio_sequence(sequence_id):
             device_index = current_audio.get("device_index")
 
         if device_index is None:
-            raise ValueError(
-                "No audio device configured. "
-                "Please select a device in the global audio settings."
+            # A sequence with no explicit device uses the first available
+            # loopback source so capture starts with the sequence itself.
+            devices = AudioAnalyzer.list_devices()
+            default_device = next(
+                (item for item in devices if item.get("type") == "loopback"),
+                None,
             )
+            if default_device is None:
+                raise ValueError(
+                    "No audio device is available. Configure an audio device "
+                    "in the sequence settings."
+                )
+            device_index = default_device["index"]
 
         # Stop the previous sequence and music control.
         music_show_engine.stop()
@@ -3705,10 +3744,25 @@ def start_audio_sequence(sequence_id):
 
 
 
-def stop_audio_sequence():
+def stop_audio_sequence(sequence_id=None):
     global active_audio_sequence
 
     with audio_sequence_lock:
+        if sequence_id is not None:
+            try:
+                requested_sequence = audio_sequence_manager.load_sequence(
+                    sequence_id
+                )["id"]
+            except (FileNotFoundError, ValueError):
+                requested_sequence = str(sequence_id).strip()
+
+            if active_audio_sequence != requested_sequence:
+                return {
+                    "success": True,
+                    "active_sequence": active_audio_sequence,
+                    "stopped": False,
+                }
+
         # Erst die Reaktionen und Beat-Erkennung stoppen.
         music_show_engine.stop()
         music_beat_engine.stop()

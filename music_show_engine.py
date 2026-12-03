@@ -26,6 +26,8 @@ class MusicShowEngine:
         self.sequence_manager = sequence_manager
         self.dmx_manager = dmx_manager
         self.strobe_manager = strobe_manager
+        self._active_strobe_started_by_music_show = False
+        self._active_sequence_started_by_music_show = False
 
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -380,14 +382,15 @@ class MusicShowEngine:
     # --------------------------------------------------------
 
     def stop(self):
-        """Stop action processing and clear the active sequence."""
-
+        """Stop action processing and effects started by Music Sync."""
         self._stop_locked()
 
         with self._lock:
-            stop_strobe = self._active_strobe_started_by_sequence
-            self._active_strobe_started_by_sequence = False
+            stop_strobe = self._active_strobe_started_by_music_show
+            stop_sequence = self._active_sequence_started_by_music_show
 
+            self._active_strobe_started_by_music_show = False
+            self._active_sequence_started_by_music_show = False
             self._active_sequence_config = None
             self._active_sequence_name = None
 
@@ -396,6 +399,9 @@ class MusicShowEngine:
                 "mode": None,
                 "active_sequence": None,
             })
+
+        if stop_sequence:
+            self.sequence_manager.stop()
 
         if stop_strobe:
             self.strobe_manager.stop(clear=False)
@@ -569,6 +575,8 @@ class MusicShowEngine:
                 )
 
             self.sequence_manager.start(sequence)
+            with self._lock:
+                self._active_sequence_started_by_music_show = True
             return
 
         raise ValueError(f"Unknown action type: {action_type}")

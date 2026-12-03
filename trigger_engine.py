@@ -335,9 +335,40 @@ class TriggerEngine:
                     )
 
                     if callback:
-                        callback()
+                        callback(str(target or "").strip() or None)
                     else:
                         print("Audio sequence controller not connected.")
+
+            # -------------------
+            # DMX Clear / Stop
+            # -------------------
+
+            elif action_type == "dmx_clear":
+
+                operation = action.get("operation", "stop_all")
+
+                if operation == "clear_dmx":
+                    result = self.dmx_manager.clear()
+                    if result is False:
+                        print("DMX clear failed: controller is not connected.")
+
+                elif operation == "stop_all":
+                    self.show_controller.stop_all(reset_dmx=False)
+                    try:
+                        callback = getattr(
+                            self,
+                            "audio_sequence_stop",
+                            None
+                        )
+                        if callback:
+                            callback()
+                        else:
+                            print("Audio sequence controller not connected.")
+                    finally:
+                        self.show_controller.reset()
+
+                else:
+                    print(f"Unknown DMX clear operation: {operation}")
 
             # -------------------
             # Keyboard

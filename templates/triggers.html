@@ -192,6 +192,16 @@ Off
 <b>Seq:</b> {{ action.target }}
 
 
+{% elif action.type == "dmx_clear" %}
+
+<b>DMX Clear / Stop:</b>
+{% if action.get("operation", "stop_all") == "clear_dmx" %}
+Set DMX channels 1-512 to 0
+{% else %}
+Stop everything
+{% endif %}
+
+
 {% else %}
 
 <b>{{ action.type }}:</b>

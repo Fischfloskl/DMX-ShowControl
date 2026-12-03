@@ -4,7 +4,7 @@
     "name": "fast",
     "use_global_settings": false,
     "overrides": {
-        "device_index": 21,
+        "device_index": 19,
         "eq_weights": [
             180,
             300,

@@ -9,6 +9,6 @@ qrcode
 Pillow
 PyAudioWPatch
 numpy
-aubio
+aubio==0.4.9
 mido
 python-rtmidi

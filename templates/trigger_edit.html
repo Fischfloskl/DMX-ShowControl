@@ -304,6 +304,11 @@ Sequence
     Audio-Sequence
 </option>
 
+<option value="dmx_clear"
+    {% if action.type == "dmx_clear" %}selected{% endif %}>
+    DMX Clear / Stop
+</option>
+
 <option value="keyboard"
 {% if action.type=="keyboard" %}selected{% endif %}>
 Keyboard
@@ -423,6 +428,18 @@ onclick="setTarget(this)">
 
 </div>
 
+</div>
+
+<div class="dmx-operation" style="display:none">
+    <label>Action</label>
+    <select name="dmx_operation" class="btna">
+        <option value="stop_all" {% if action.get("operation", "stop_all") == "stop_all" %}selected{% endif %}>
+            Stop everything (sequences, strobes, audio sequences, etc.)
+        </option>
+        <option value="clear_dmx" {% if action.get("operation") == "clear_dmx" %}selected{% endif %}>
+            Set DMX channels 1-512 to 0
+        </option>
+    </select>
 </div>
 
 <div class="keyboard-action"
@@ -688,6 +705,10 @@ Sequence
     Audio-Sequence
 </option>
 
+<option value="dmx_clear">
+    DMX Clear / Stop
+</option>
+
 <option value="keyboard">
 Keyboard
 </option>
@@ -763,6 +784,14 @@ Record Hotkeys
     <select name="action_operation" class="btna">
         <option value="start" selected>Start</option>
         <option value="stop">Stop</option>
+    </select>
+</div>
+
+<div class="dmx-operation" style="display:none">
+    <label>Action</label>
+    <select name="dmx_operation" class="btna">
+        <option value="stop_all" selected>Stop everything (sequences, strobes, audio sequences, etc.)</option>
+        <option value="clear_dmx">Set DMX channels 1-512 to 0</option>
     </select>
 </div>
 
@@ -936,6 +965,7 @@ function updateAction(select) {
     const keyboard = card.querySelector(".keyboard-action");
     const target = card.querySelector(".target-box");
     const operationBox = card.querySelector(".audio-sequence-operation");
+    const dmxOperationBox = card.querySelector(".dmx-operation");
 
     const suggestionTypes = [
         "scene",
@@ -948,6 +978,7 @@ function updateAction(select) {
     if (keyboard) keyboard.style.display = "none";
     if (target) target.style.display = "none";
     if (operationBox) operationBox.style.display = "none";
+    if (dmxOperationBox) dmxOperationBox.style.display = "none";
 
     suggestionTypes.forEach(actionType => {
         const className = actionType.replace("_", "-") + "-suggestions";
@@ -958,6 +989,12 @@ function updateAction(select) {
 
     if (type === "keyboard") {
         if (keyboard) keyboard.style.display = "block";
+        return;
+    }
+
+    if (type === "dmx_clear") {
+        if (target) target.style.display = "none";
+        if (dmxOperationBox) dmxOperationBox.style.display = "block";
         return;
     }
 
