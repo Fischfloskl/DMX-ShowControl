@@ -1,0 +1,96 @@
+<div class="card">
+
+    <h3>Global Trigger Timing</h3>
+    <p>Measures the time that has elapsed since the last of the two triggered events.<br>{% if mode == "edit" %} <h3><strong style="color: #ff6262">Please use "Showmode".</strong></h3>{% endif %}</p>
+
+    <div
+        id="timer-global"
+        style="
+            font-size: 48px;
+            font-weight: bold;
+            text-align: center;
+            margin: 30px 0;
+        "
+    >
+        {% if global_time %} {{ global_time | round(3) }} s {% else %} 0.000 s {% endif %}
+    </div>
+    
+    <div
+        style="
+            display: flex;
+            gap: 10px;
+            justify-content: center;">
+        <button
+            id="copyButton"
+            class="btna"
+            type="button"
+            onclick="copyTimerglobal(this)">
+            Copy
+        </button>
+        <button
+            id="copyButton"
+            class="btna"
+            type="button"
+            style="{% if mode == 'edit' %}opacity:0.1;{% endif %}"
+            onclick="window.location.reload()">
+            Refresh
+        </button>
+        <button
+            class="btn-secondary"
+            type="button"
+            style="{% if mode == 'edit' %}opacity:0.1;{% endif %}"
+            onclick="fetch('/timing/reset', {method: 'POST'});updateDisplayglobal();location.reload();">
+            Reset
+        </button>
+        <select
+            id="unitSelect"
+            style="{% if mode == 'edit' %}opacity:0.1;{% endif %}"
+            onchange="updateDisplayglobal()"
+            class="btna">
+
+            <option value="ms">
+                Milliseconds
+            </option>
+
+            <option value="s" selected>
+                Seconds
+            </option>
+
+            <option value="min">
+                Minutes
+            </option>
+
+        </select>
+    </div>
+
+
+    <div style="margin-top: 20px;">
+
+        
+
+    </div>
+
+</div>
+
+
+<script>
+    const global_time = {{ global_time }};
+</script>
+<script>
+// ------------------------------------------------------------
+// RESET
+// ------------------------------------------------------------
+
+socket.on(
+    "timing_reset",
+    function() {
+
+        global_time =
+            0;
+
+
+        updateDisplayglobal();
+        location.reload();
+    }
+);
+</script>

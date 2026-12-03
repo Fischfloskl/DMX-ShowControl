@@ -1,0 +1,617 @@
+{% if mode == "edit" %}{% extends "base.html" %}{% else %}{% extends "show_base.html" %}{% endif %}
+
+
+{% block content %}
+
+
+<h1>
+Edit device
+</h1>
+
+
+
+<div class="card">
+
+
+<h2>
+{{ device.name }}
+</h2>
+
+
+<p style="color:#999;">
+
+Scene: {{ scene.name }}
+
+</p>
+
+
+</div>
+
+
+
+
+
+<form action="/scenes/device/save" method="post">
+
+
+<div class="card">
+
+
+<div class="scene-actions">
+
+
+
+<button
+class="btn-success "
+type="submit">
+
+Save
+
+</button>
+
+
+
+
+<button
+type="button"
+class="btna"
+onclick="window.location.href='/scenes/edit?id={{ scene.id }}'">
+
+Cancel
+
+</button>
+
+
+
+
+<label class="live-dmx-switch">
+    <input
+        type="checkbox"
+        class="checkbox"
+        id="liveDmxToggle"
+        onchange="toggleLiveDMX(this)"
+    >
+    <span>Live DMX</span>
+</label>
+
+
+
+
+<button
+type="button"
+class="btna"
+onclick="clearDMX()">
+
+DMX Clear
+
+</button>
+
+<button
+type="button"
+class="btn-danger"
+onclick="resetSliders()"
+>
+
+Reset Channels
+
+</button>
+
+<button
+type="button"
+class="btn-danger"
+onclick="removeDevice()">
+
+Delete device
+
+</button>
+
+
+
+</div>
+
+
+</div>
+
+<input
+type="hidden"
+name="scene_id"
+value="{{ scene.id }}">
+
+
+<input
+type="hidden"
+name="device_id"
+value="{{ device.id }}">
+
+
+
+
+
+
+<div class="card">
+    <h3>DMX Channels</h3>
+
+    {% set functions = device.channel_functions if device.channel_functions is defined else [] %}
+
+    {# Render RGB/RGBW zones first #}
+    {% for zone in [1, 2, 3] %}
+        {% set z = namespace(r=0, g=0, b=0, w=0) %}
+
+        {% for c in range(device.channels) %}
+            {% set fn = functions[c] if c < functions|length else 'Fader' %}
+
+            {% if fn == 'R' ~ zone %}
+                {% set z.r = c + 1 %}
+            {% elif fn == 'G' ~ zone %}
+                {% set z.g = c + 1 %}
+            {% elif fn == 'B' ~ zone %}
+                {% set z.b = c + 1 %}
+            {% elif fn == 'W' ~ zone %}
+                {% set z.w = c + 1 %}
+            {% endif %}
+        {% endfor %}
+
+        {% if z.r and z.g and z.b %}
+            {% set rv = scene.devices[device.id|string].get(z.r|string, 0) %}
+            {% set gv = scene.devices[device.id|string].get(z.g|string, 0) %}
+            {% set bv = scene.devices[device.id|string].get(z.b|string, 0) %}
+            {% set wv = scene.devices[device.id|string].get(z.w|string, 0) if z.w else 0 %}
+
+            <div class="channel-card">
+                <div class="channel-header">
+                    <span class="channel-name">Color Zone {{ zone }}</span>
+                </div>
+
+                <div style="font-size:12px;color:#888;margin-bottom:10px;">
+                    RGB{% if z.w %}W{% endif %} color control
+                </div>
+
+                <input
+                    type="color"
+                    class="dmx-color-picker"
+                    value="{{ '#%02x%02x%02x'|format(rv, gv, bv) }}"
+                    data-r-channel="{{ z.r }}"
+                    data-g-channel="{{ z.g }}"
+                    data-b-channel="{{ z.b }}"
+                >
+
+                <input type="hidden" name="ch_{{ z.r }}" value="{{ rv }}">
+                <input type="hidden" name="ch_{{ z.g }}" value="{{ gv }}">
+                <input type="hidden" name="ch_{{ z.b }}" value="{{ bv }}" id="color-field">
+
+                <div style="font-size:12px;color:#888;margin-top:8px;">
+                    DMX {{ device.start_channel + z.r - 1 }} – Red,
+                    DMX {{ device.start_channel + z.g - 1 }} – Green,
+                    DMX {{ device.start_channel + z.b - 1 }} – Blue
+                </div>
+
+                {% if z.w %}
+                    <div class="channel-header" style="margin-top:15px;">
+                        <span class="channel-name">White</span>
+                        <span class="channel-value" id="value_{{ z.w }}">
+                            {{ wv if wv > 0 else '' }}
+                        </span>
+                    </div>
+
+                    <div style="font-size:12px;color:#888;">
+                        DMX {{ device.start_channel + z.w - 1 }}
+                    </div>
+
+                    <input
+                        type="range"
+                        min="0"
+                        max="255"
+                        value="{{ wv }}"
+                        name="ch_{{ z.w }}"
+                        class="dmx-slider"
+                        oninput="updateSlider(this);"
+                    >
+                {% endif %}
+            </div>
+            <br>
+        {% endif %}
+    {% endfor %}
+
+    {# Render all channels not used by a complete RGB zone #}
+    {% for c in range(device.channels) %}
+        {% set channel = c + 1 %}
+        {% set fn = functions[c] if c < functions|length else 'Fader' %}
+        {% set skip = namespace(value=false) %}
+
+        {% for zone in [1, 2, 3] %}
+            {% set z = namespace(r=0, g=0, b=0, w=0) %}
+
+            {% for i in range(device.channels) %}
+                {% set f = functions[i] if i < functions|length else 'Fader' %}
+                {% if f == 'R' ~ zone %}
+                    {% set z.r = i + 1 %}
+                {% elif f == 'G' ~ zone %}
+                    {% set z.g = i + 1 %}
+                {% elif f == 'B' ~ zone %}
+                    {% set z.b = i + 1 %}
+                {% elif f == 'W' ~ zone %}
+                    {% set z.w = i + 1 %}
+                {% endif %}
+            {% endfor %}
+
+            {% if z.r and z.g and z.b %}
+                {% if channel == z.r or channel == z.g or channel == z.b or (z.w and channel == z.w) %}
+                    {% set skip.value = true %}
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+
+        {% if not skip.value and fn != 'Disabled' %}
+            {% set value = scene.devices[device.id|string].get(channel|string, 0) %}
+
+            <div class="channel-card">
+                <div class="channel-header">
+                    <span class="channel-name">
+                        CH{{ channel }}:
+                        {{ device.channel_names[c] if c < device.channel_names|length else 'CH' ~ channel }}
+                    </span>
+
+                    <span class="channel-value" id="value_{{ channel }}">
+                        {{ value if value > 0 else '' }}
+                    </span>
+                </div>
+
+                <div style="font-size:12px;color:#888;">
+                    DMX {{ device.start_channel + c }}
+                    {% if fn != 'Fader' %}
+                        · {{ fn }}
+                    {% endif %}
+                </div>
+
+                <input
+                    type="range"
+                    min="0"
+                    max="255"
+                    value="{{ value }}"
+                    name="ch_{{ channel }}"
+                    class="dmx-slider"
+                    oninput="updateSlider(this);"
+                >
+            </div>
+            <br>
+        {% endif %}
+    {% endfor %}
+</div>
+
+
+
+
+
+
+<div class="card">
+
+
+<div class="scene-actions">
+
+
+
+<button
+class="btn-success save-button"
+type="submit">
+
+Save
+
+</button>
+
+
+
+
+<button
+type="button"
+class="btna"
+onclick="window.location.href='/scenes/edit?id={{ scene.id }}'">
+
+Cancel
+
+</button>
+
+
+
+
+<button
+type="button"
+class="btn-primary"
+onclick="applyDevice()">
+
+DMX Apply
+
+</button>
+
+
+
+
+<button
+type="button"
+class="btna"
+onclick="clearDMX()">
+
+DMX Clear
+
+</button>
+
+<button
+type="button"
+class="btn-danger"
+onclick="resetSliders()"
+>
+
+Reset Channels
+
+</button>
+
+<button
+type="button"
+class="btn-danger"
+onclick="removeDevice()">
+
+Delete device
+
+</button>
+
+
+
+</div>
+
+
+</div>
+
+
+
+</form>
+
+
+
+
+
+<script>
+
+
+
+
+
+function updateColorPicker(picker) {
+    console.log("COLORPICKER CHANGED:", picker.value);
+    const hex = picker.value.substring(1);
+
+    const red = parseInt(hex.substring(0, 2), 16);
+    const green = parseInt(hex.substring(2, 4), 16);
+    const blue = parseInt(hex.substring(4, 6), 16);
+
+    const values = {
+        [picker.dataset.rChannel]: red,
+        [picker.dataset.gChannel]: green,
+        [picker.dataset.bChannel]: blue
+    };
+
+    Object.entries(values).forEach(([channel, value]) => {
+        const input = document.querySelector(
+            `input[name="ch_${channel}"]`
+        );
+
+        if (input && input.value != value) {
+
+            input.value = value;
+
+            input.dispatchEvent(new Event("change", {
+                bubbles: true
+            }));
+
+        }
+    });
+
+    const toggle = document.getElementById("liveDmxToggle");
+
+    if (toggle && toggle.checked) {
+        console.log("LIVE DMX APPLY");
+        applyDeviceIfLive();
+    }
+}
+
+
+
+function updateSlider(slider){
+
+
+    let card =
+        slider.closest(".channel-card");
+
+
+    let value =
+        card.querySelector(".channel-value");
+
+
+
+    if(slider.value == 0){
+
+        value.innerHTML="";
+    }
+
+    else{
+
+        value.innerHTML =
+            slider.value;
+
+    }
+    applyDeviceIfLive();
+
+}
+
+function resetSliders(){
+
+
+    if(confirm("Reset all sliders?")){
+
+
+        document
+        .querySelectorAll(
+        'input[name^="ch_"]'
+        )
+        .forEach(
+            slider => {
+
+
+                slider.value = 0;
+
+
+                updateSlider(slider);
+
+                
+            }
+        );
+        applyDeviceIfLive();
+
+    }
+
+}
+
+
+
+function clearFaders(){
+
+
+    document
+    .querySelectorAll(
+        'input[type="range"]'
+    )
+    .forEach(
+        slider => {
+
+            slider.value = 0;
+
+            updateSlider(slider);
+
+        }
+    );
+
+
+}
+
+
+
+
+function removeDevice(){
+
+
+    if(confirm("Remove device from scene?")){
+
+
+        window.location.href =
+        "/scenes/device/remove?scene={{ scene.id }}&device={{ device.id }}";
+
+
+    }
+
+
+}
+
+
+function applyDevice(){
+
+    let channels = {};
+
+    document.querySelectorAll(
+        'input[name^="ch_"]'
+    ).forEach(input => {
+
+        let ch = input.name.replace("ch_", "");
+
+        channels[ch] = Number(input.value);
+
+    });
+
+    fetch("/dmx/apply_device_live", {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+            device_id: "{{ device.id }}",
+            channels: channels
+        })
+
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log(data);
+    });
+
+}
+
+async function clearDMX(){
+
+    await fetch("/dmx/clear");
+
+}
+
+function toggleLiveDMX(toggle) {
+    if (toggle.checked) {
+        // Immediately apply current channel values
+        applyDevice();
+    } else {
+        // Cancel pending live updates
+        clearTimeout(liveApplyTimer);
+    }
+}
+
+let liveApplyTimer = null;
+
+function applyDeviceIfLive() {
+    const toggle = document.getElementById("liveDmxToggle");
+
+    if (!toggle || !toggle.checked) {
+        return;
+    }
+
+    // Debounce rapid slider changes
+    clearTimeout(liveApplyTimer);
+
+    liveApplyTimer = setTimeout(() => {
+        applyDevice();
+    }, 75);
+}
+
+
+// Monitor all color pickers independently of browser events
+
+const colorPickerValues = new Map();
+
+document.querySelectorAll(".dmx-color-picker").forEach(picker => {
+    colorPickerValues.set(picker, picker.value);
+});
+
+setInterval(() => {
+
+    document.querySelectorAll(".dmx-color-picker").forEach(picker => {
+
+        const currentColor = picker.value;
+        const previousColor = colorPickerValues.get(picker);
+
+        if (currentColor !== previousColor) {
+
+            console.log(
+                "[COLOR DETECTED]",
+                previousColor,
+                "->",
+                currentColor
+            );
+
+            colorPickerValues.set(picker, currentColor);
+
+            updateColorPicker(picker);
+        }
+
+    });
+
+}, 100);
+
+</script>
+
+{% endblock %}

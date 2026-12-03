@@ -1,0 +1,1310 @@
+{% if mode == "edit" %}{% extends "base.html" %}{% else %}{% extends "show_base.html" %}{% endif %}
+
+
+{% block content %}
+
+
+<h1>
+Settings
+</h1>
+
+
+
+<!-- Einstellungen speichern -->
+
+<form method="post" action="/settings/save">
+
+<div class="card">
+
+
+<button
+class="btn-success save-button"
+type="submit">
+
+Save
+
+</button>
+
+
+</div>
+
+<!-- Netzwerk -->
+
+<div class="card">
+
+<h3>
+🌐 Network
+</h3>
+
+
+<div class="form-grid">
+
+
+<div>
+
+<label>
+Acces
+</label>
+
+
+<select class="btna" name="network_mode">
+
+<option value="local"
+{% if network_mode == "local" %}selected{% endif %}>
+Only this device
+</option>
+
+
+<option value="lan"
+{% if network_mode == "lan" %}selected{% endif %}>
+Local network
+</option>
+
+
+</select>
+
+</div>
+
+
+
+<div>
+
+<label>
+Port
+</label>
+
+<input
+class="btna"
+type="number"
+name="port"
+value="{{ port }}">
+
+</div>
+
+
+
+<div>
+
+<label>
+Generate QR-Code
+</label>
+
+
+<select class="btna" name="create_qr">
+
+
+<option value="true"
+{% if create_qr %}selected{% endif %}>
+Yes
+</option>
+
+
+<option value="false"
+{% if not create_qr %}selected{% endif %}>
+No
+</option>
+
+
+</select>
+
+</div>
+
+
+</div>
+
+
+<p style="margin-top:15px;color:#999;">
+
+Changes to the network or port will not take effect until after a restart.
+
+</p>
+
+
+</div>
+
+
+
+
+
+<!-- Performance -->
+
+
+<div class="card">
+
+
+<h3>
+⚡ Performance
+</h3>
+
+
+
+<div class="form-grid">
+
+
+<div>
+
+
+<label>
+Fade-Refresh Rate (ms)
+</label>
+
+
+<input
+class="btna"
+type="number"
+min="20"
+max="1000"
+step="10"
+name="refresh_rate"
+value="{{ refresh_rate }}">
+
+
+</div>
+
+
+</div>
+
+
+<p style="margin-top:15px;color:#999;">
+
+Default: 50 ms.
+Lower values make fades smoother, but increase CPU usage.
+
+</p>
+
+
+</div>
+
+
+
+<!-- MIDI Input -->
+
+<div class="card">
+
+    <h3>
+        🎹 MIDI Input
+    </h3>
+
+    <p style="color:#999;">
+        Select the MIDI input port used by DMXShowControl,
+        for example a virtual loopMIDI port connected to Ableton Live.
+    </p>
+
+    <div class="form-grid">
+
+            
+    <div style="display: flex; gap: 8px; align-items: center;">
+        <select name="midi_input_port" id="midi_input_port">
+            {% for port in midi_ports %}
+                <option value="{{ port }}"
+                    {% if port == midi_input_port %}selected{% endif %}>
+                    {{ port }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button
+            type="button"
+            class="btn-primary"
+            id="refresh-midi-ports"
+            onclick="refreshMidiPorts()">
+            ↻ Refresh
+        </button>
+    </div>
+
+    <p id="midi-refresh-status"></p>
+
+
+
+    </div>
+    
+
+    {% if not midi_ports %}
+    <p style="color:#d99a35;">
+        No MIDI input ports found. Check loopMIDI and restart
+        DMXShowControl if necessary.
+    </p>
+    {% endif %}
+
+    <p style="margin-top:15px;color:#999;">
+        The selected port will be used to receive MIDI messages.
+    </p>
+
+</div>
+
+
+
+<div class="card">
+    <h3>🎹 MIDI-Octave-assignment</h3>
+
+    <p>
+        Determine the name of the lowest reference note.
+        Then play the highest note first, followed by
+        the lowest note.
+    </p>
+
+    <label for="midi_note_name_highest">
+        Name of the Highest Note
+    </label>
+
+    <input
+        type="text"
+        id="midi_note_name_highest"
+        value="{{ settings.get('midi_note_name_highest') or 'G8' }}"
+        placeholder="G8"
+    >
+
+    <label for="midi_note_name_lowest">
+        Name of the Lowest Note
+    </label>
+
+    <input
+        type="text"
+        id="midi_note_name_lowest"
+        value="{{ settings.get('midi_note_name_lowest') or 'C-2' }}"
+        placeholder="C-2"
+    >
+
+    <div class="form-grid">
+        <button type="button" id="learn-highest">
+            Learn the Highest Note
+        </button>
+
+        <button type="button" id="learn-lowest">
+            Learn the Lowest Note
+        </button>
+    </div>
+
+    <p id="midi-learn-status" aria-live="polite">
+        Not yet calibrated.
+    </p>
+
+    <button type="button" id="save-midi-calibration">
+        Apply Assignment
+    </button>
+</div>
+
+
+
+<!-- External Applications -->
+
+<div class="card">
+
+<h3>
+    🖥 External Applications
+</h3>
+
+<p style="color:#999;">
+    Configure external applications that can be started and stopped together with DMX-ShowControl.
+</p>
+
+<div class="form-row">
+
+    <label>
+        Application path
+    </label>
+
+    <input
+        id="external-app-path"
+        class="btna"
+        type="text"
+        placeholder="C:\Path\to\application.exe"
+    >
+
+</div>
+
+
+<label class="checkbox-row">
+    <input
+        id="external-start"
+        type="checkbox"
+        class="checkbox"
+        checked
+    >
+
+    Start with DMX-ShowControl
+
+</label>
+
+<br>
+
+<label class="checkbox-row">
+
+    <input
+        id="external-stop"
+        type="checkbox"
+        class="checkbox"
+        checked
+    >
+
+    Close with DMX-ShowControl
+
+</label>
+
+<br>
+<br>
+
+
+<button
+    type="button"
+    class="btn-primary"
+    onclick="saveExternalApplication()"
+>
+    Add Application
+</button>
+
+
+<div
+    id="external-applications"
+    style="margin-top:20px;"
+>
+</div>
+
+</div>
+
+
+<div class="card">
+
+
+<button
+class="btn-success save-button"
+type="submit">
+
+Save
+
+</button>
+
+
+</div>
+
+
+</form>
+
+
+
+
+
+
+
+<!-- Konfiguration -->
+
+
+<div class="card">
+
+
+<h3>
+💾 Configuration
+</h3>
+
+
+
+<p style="color:#999;">
+
+The show can be exported as a DMX file and imported again.
+
+</p>
+
+
+
+
+
+<!-- Export -->
+
+
+<div class="card">
+
+
+<h2>
+Export
+</h2>
+
+
+<label>
+Select File
+</label>
+
+
+<select
+id="exportSelect"
+class="btna"
+multiple
+size="6">
+
+
+<option value="scenes">
+Scenes
+</option>
+
+
+<option value="fades">
+Fades
+</option>
+
+
+<option value="strobes">
+    Strobes
+</option>
+
+
+<option value="sequences">
+Sequences
+</option>
+
+
+<option value="audio_sequences">
+    Audio Sequences
+</option>
+
+
+<option value="triggers">
+Trigger
+</option>
+
+
+<option value="devices">
+Devices
+</option>
+
+
+<option value="all">
+Everything
+</option>
+
+
+</select>
+
+
+<br><br>
+
+
+<button
+type="button"
+class="btn-primary"
+onclick="exportDMX()">
+
+Export File
+
+</button>
+
+
+</div>
+
+
+
+
+
+<!-- Import -->
+
+
+<div class="card">
+
+
+<h2>
+Import
+</h2>
+
+
+<form
+id="importForm"
+action="/settings/import"
+method="post"
+enctype="multipart/form-data">
+
+
+<input
+id="import-file"
+name="file"
+type="file"
+accept=".dmx"
+hidden
+onchange="importDMX()">
+
+
+
+<button
+type="button"
+onclick="document.getElementById('import-file').click()">
+
+⬆ Import Configuration (.dmx)
+
+</button>
+
+
+</form>
+
+
+</div>
+
+
+
+</div>
+
+
+
+
+
+
+
+<!-- Wartung -->
+
+
+<div class="card" style="opacity: 0.3;">
+
+
+<h3>
+🧹 Maintenance (Comming soon)
+</h3>
+<div class="scene-actions">
+
+
+<button
+class="btn-primary"
+type="button"
+disabled
+onclick="window.location='/settings/reset/settings'">
+
+Reset Settings
+
+</button>
+
+
+
+<button
+class="btn-danger"
+type="button"
+disabled
+onclick="window.location='/settings/reset/all'">
+
+Delete All Data
+
+</button>
+</div>
+
+
+<p style="margin-top:15px;color:#999;">
+
+
+"Reset Settings" only resets the settings.
+
+"Delete All Data" removes devices, triggers, strobes, scenes, fades, and settings.
+
+
+</p>
+
+
+</div>
+
+
+
+
+
+
+
+<script>
+
+
+function importDMX(){
+
+
+let file =
+document.getElementById(
+"import-file"
+);
+
+
+
+if(file.files.length > 0){
+
+
+if(confirm(
+"Import Configuration?"
+)){
+
+
+document
+.getElementById(
+"importForm"
+)
+.submit();
+
+
+}
+
+
+}
+
+
+}
+
+
+
+
+
+function exportDMX(){
+
+    let select =
+        document.getElementById(
+            "exportSelect"
+        );
+
+    let values = [];
+
+
+    for(let option of select.options){
+
+        if(option.selected){
+
+            values.push(
+                option.value
+            );
+
+        }
+
+    }
+
+
+    if(values.length === 0){
+
+        alert(
+            "Please select at least one category"
+        );
+
+        return;
+
+    }
+
+
+    if(values.includes("all")){
+
+        values = [
+            "scenes",
+            "fades",
+            "strobes",
+            "sequences",
+            "audio_sequences",
+            "triggers",
+            "devices"
+        ];
+
+    }
+
+
+    let url =
+        "/settings/export?";
+
+
+    values.forEach(
+        item => {
+
+            url +=
+                "items="
+                +
+                encodeURIComponent(item)
+                +
+                "&";
+
+        }
+    );
+
+
+    /*
+     * PyWebView
+     *
+     * In PyWebView wird der Download nicht wie
+     * in einem normalen Browser behandelt.
+     *
+     * Deshalb öffnen wir die Export-URL
+     * über Python im Standardbrowser.
+     */
+
+    if(
+        window.pywebview &&
+        window.pywebview.api &&
+        window.pywebview.api.open_browser
+    ){
+
+        window.pywebview.api.open_browser(
+            window.location.origin + url
+        );
+
+        return;
+
+    }
+
+
+    /*
+     * Normaler Browser
+     */
+
+    window.location.href = url;
+
+}
+
+</script>
+<script>
+
+
+async function loadExternalApplications() {
+    const response = await fetch("/settings/external-applications");
+
+    if (!response.ok) return;
+
+    const applications = await response.json();
+    const container = document.getElementById("external-applications");
+
+    container.innerHTML = "";
+
+    applications.forEach((application, index) => {
+        const row = document.createElement("div");
+        row.className = "action-card";
+
+        const title = document.createElement("strong");
+        title.textContent = application.path;
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "btn-primary";
+        editButton.textContent = "Edit";
+        editButton.style.marginLeft = "12px";
+
+        editButton.addEventListener("click", () => {
+            showExternalApplicationEditor(
+                row,
+                application,
+                index
+            );
+        });
+
+        const heading = document.createElement("div");
+        heading.append(title, editButton);
+
+        const status = document.createElement("div");
+        status.style.marginTop = "10px";
+        status.innerHTML = `
+            <div>${application.start_with_app
+                ? "✓ Start with application"
+                : "✗ Start with application"}</div>
+            <br>
+            <div>${application.stop_with_app
+                ? "✓ Stop with application"
+                : "✗ Stop with application"}</div>
+        `;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "btn-danger";
+        removeButton.textContent = "Remove";
+        removeButton.style.marginTop = "16px";
+        removeButton.addEventListener("click", () => {
+            removeExternalApplication(index);
+        });
+
+        row.append(
+            document.createElement("br"),
+            heading,
+            status,
+            document.createElement("br"),
+            removeButton
+        );
+
+        container.appendChild(row);
+    });
+}
+
+function showExternalApplicationEditor(row, application, index) {
+    row.innerHTML = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Edit Application";
+
+    const pathLabel = document.createElement("label");
+    pathLabel.textContent = "Application path";
+
+    const pathInput = document.createElement("input");
+    pathInput.type = "text";
+    pathInput.value = application.path;
+    pathInput.style.width = "100%";
+    pathInput.style.boxSizing = "border-box";
+
+    const startLabel = document.createElement("label");
+    startLabel.style.display = "block";
+    startLabel.style.marginTop = "12px";
+
+    const startSwitch = document.createElement("input");
+    startSwitch.type = "checkbox";
+    startSwitch.className = "checkbox";
+    startSwitch.checked = Boolean(application.start_with_app);
+
+    startLabel.append(
+        startSwitch,
+        document.createTextNode(" Start with application")
+    );
+
+    const stopLabel = document.createElement("label");
+    stopLabel.style.display = "block";
+    stopLabel.style.marginTop = "12px";
+
+    const stopSwitch = document.createElement("input");
+    stopSwitch.type = "checkbox";
+    stopSwitch.className = "checkbox";
+    stopSwitch.checked = Boolean(application.stop_with_app);
+
+    stopLabel.append(
+        stopSwitch,
+        document.createTextNode(" Stop with application")
+    );
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "btn-primary";
+    saveButton.textContent = "Save";
+    saveButton.style.marginTop = "16px";
+
+    saveButton.addEventListener("click", async () => {
+        let path = pathInput.value.trim();
+
+        // Remove matching outer quotation marks.
+        if (
+            (path.startsWith('"') && path.endsWith('"')) ||
+            (path.startsWith("'") && path.endsWith("'"))
+        ) {
+            path = path.slice(1, -1).trim();
+        }
+
+        // Normalize Windows path separators.
+        path = path.replace(/\//g, "\\");
+
+        if (!path) {
+            alert("Please enter an application path.");
+            return;
+        }
+
+        saveButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                "/settings/external-applications/edit",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        index: index,
+                        path: path,
+                        start_with_app: startSwitch.checked,
+                        stop_with_app: stopSwitch.checked
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                const message = await response.text();
+                alert(message || "Failed to update application.");
+                return;
+            }
+
+            await loadExternalApplications();
+        } catch (error) {
+            alert("Could not update application.");
+            console.error(error);
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "btn-danger";
+    cancelButton.textContent = "Cancel";
+    cancelButton.style.marginLeft = "8px";
+    cancelButton.style.marginTop = "16px";
+    cancelButton.addEventListener("click", loadExternalApplications);
+
+    const editor = document.createElement("div");
+    editor.style.marginTop = "12px";
+
+    editor.append(
+        pathLabel,
+        pathInput,
+        startLabel,
+        stopLabel,
+        saveButton,
+        cancelButton
+    );
+
+    row.append(heading, editor);
+    pathInput.focus();
+}
+
+
+
+async function saveExternalApplication() {
+
+    let path =
+        document.getElementById(
+            "external-app-path"
+        ).value.trim();
+
+
+    if (!path) {
+
+        alert(
+            "Please enter an application path."
+        );
+
+        return;
+    }
+
+
+    // Äußere Anführungszeichen entfernen
+    if (
+        path.startsWith('"') &&
+        path.endsWith('"')
+    ) {
+
+        path =
+            path.substring(
+                1,
+                path.length - 1
+            );
+
+    }
+
+    else if (
+        path.startsWith("'") &&
+        path.endsWith("'")
+    ) {
+
+        path =
+            path.substring(
+                1,
+                path.length - 1
+            );
+    }
+
+
+    // / -> \ für Windows
+    path =
+        path.replace(
+            /\//g,
+            "\\"
+        );
+
+
+    // Leerzeichen am Anfang/Ende nochmals entfernen
+    path =
+        path.trim();
+
+
+    const start =
+        document.getElementById(
+            "external-start"
+        ).checked;
+
+
+    const stop =
+        document.getElementById(
+            "external-stop"
+        ).checked;
+
+
+    await fetch(
+        "/settings/external-applications/add",
+        {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type":
+                    "application/json"
+            },
+
+            body: JSON.stringify({
+                path: path,
+                start_with_app: start,
+                stop_with_app: stop
+            })
+
+        }
+    );
+
+
+    document.getElementById(
+        "external-app-path"
+    ).value = "";
+
+    loadExternalApplications();
+}
+
+
+async function removeExternalApplication(index) {
+
+    await fetch(
+        "/settings/external-applications/remove",
+        {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type":
+                    "application/json"
+            },
+
+            body: JSON.stringify({
+                index: index
+            })
+
+        }
+    );
+
+    loadExternalApplications();
+}
+
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function() {
+
+        loadExternalApplications();
+
+    }
+);
+
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const highestNameInput = document.getElementById("midi_note_name_highest");
+    const lowestNameInput = document.getElementById("midi_note_name_lowest");
+    const statusText = document.getElementById("midi-learn-status");
+    const learnHighestButton = document.getElementById("learn-highest");
+    const learnLowestButton = document.getElementById("learn-lowest");
+    const saveButton = document.getElementById("save-midi-calibration");
+
+
+    const calibrationSaved =
+        {{ settings.get('midi_calibration_saved')|tojson }};
+
+    let highestNote = calibrationSaved
+        ? {{ settings.get('midi_note_number_highest')|tojson }}
+        : null;
+
+    let lowestNote = calibrationSaved
+        ? {{ settings.get('midi_note_number_lowest')|tojson }}
+        : null;
+    let learningTarget = null;
+    let pollingTimer = null;
+
+    function updateStatus() {
+        const highestText = highestNote === null
+            ? "Not teached yet"
+            : `MIDI ${highestNote}`;
+
+        const lowestText = lowestNote === null
+            ? "Not teached yet"
+            : `MIDI ${lowestNote}`;
+
+        statusText.textContent =
+            `Highest Note: ${highestText} | Lowest Note: ${lowestText}`;
+    }
+
+    async function startLearning(target) {
+        try {
+            const response = await fetch(
+                `/settings/midi-learn/${target}`,
+                { method: "POST" }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Teaching couldn't be started");
+            }
+
+            learningTarget = target;
+            statusText.textContent =
+                target === "highest"
+                    ? "Please play the HIGHEST reference note now …"
+                    : "Please play the LOWEST reference note now …";
+
+            learnHighestButton.disabled = true;
+            learnLowestButton.disabled = true;
+            saveButton.disabled = true;
+
+            if (pollingTimer) {
+                clearInterval(pollingTimer);
+            }
+
+            pollingTimer = setInterval(checkLearningStatus, 250);
+        } catch (error) {
+            statusText.textContent = error.message;
+        }
+    }
+
+
+        
+    async function refreshMidiPorts() {
+        const select = document.getElementById("midi_input_port");
+        const button = document.getElementById("refresh-midi-ports");
+        const status = document.getElementById("midi-refresh-status");
+
+        const previousValue = select.value;
+
+        button.disabled = true;
+        status.textContent = "Searching for MIDI inputs...";
+
+        try {
+            const response = await fetch("/settings/midi-ports");
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Failed to refresh MIDI inputs.");
+            }
+
+            select.innerHTML = "";
+
+            if (data.ports.length === 0) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "No MIDI inputs found";
+                select.appendChild(option);
+            } else {
+                data.ports.forEach(port => {
+                    const option = document.createElement("option");
+                    option.value = port;
+                    option.textContent = port;
+                    select.appendChild(option);
+                });
+
+                // Keep the previous selection if the port still exists.
+                if (data.ports.includes(previousValue)) {
+                    select.value = previousValue;
+                } else {
+                    select.selectedIndex = 0;
+                }
+            }
+
+            status.textContent =
+                `${data.ports.length} MIDI input(s) found.`;
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    const refreshMidiButton =
+        document.getElementById("refresh-midi-ports");
+
+    if (refreshMidiButton) {
+        refreshMidiButton.addEventListener(
+            "click",
+            refreshMidiPorts
+        );
+    }
+
+
+    async function checkLearningStatus() {
+        try {
+            const response = await fetch("/settings/midi-learn/status");
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load status.");
+            }
+
+            // Solange MIDIManager auf eine Note wartet, weiter abfragen.
+            if (data.waiting) {
+                return;
+            }
+
+            // Nur die Note übernehmen, die zum aktuellen Lernvorgang gehört.
+            if (
+                learningTarget &&
+                data.learned_target === learningTarget &&
+                data.learned_note !== null &&
+                data.learned_note !== undefined
+            ) {
+                if (learningTarget === "highest") {
+                    highestNote = Number(data.learned_note);
+                } else {
+                    lowestNote = Number(data.learned_note);
+                }
+
+                statusText.textContent =
+                    `Note detected: MIDI ${data.learned_note}`;
+
+                learningTarget = null;
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+
+                learnHighestButton.disabled = false;
+                learnLowestButton.disabled = false;
+                saveButton.disabled = false;
+
+                updateStatus();
+            }
+        } catch (error) {
+            statusText.textContent = error.message;
+            learningTarget = null;
+
+            if (pollingTimer) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+            }
+
+            learnHighestButton.disabled = false;
+            learnLowestButton.disabled = false;
+            saveButton.disabled = false;
+        }
+    }
+
+    learnHighestButton.addEventListener("click", () => {
+        startLearning("highest");
+    });
+
+    learnLowestButton.addEventListener("click", () => {
+        startLearning("lowest");
+    });
+
+    
+    saveButton.addEventListener("click", async () => {
+        if (lowestNote === null || highestNote === null) {
+            statusText.textContent =
+                "Please program both reference notes first.";
+            return;
+        }
+
+        try {
+            const response = await fetch("/settings/midi-calibration/save", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name_highest: highestNameInput.value.trim(),
+                    name_lowest: lowestNameInput.value.trim(),
+                    lowest: lowestNote,
+                    highest: highestNote
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Save failed.");
+            }
+
+            statusText.textContent =
+                data.message || "MIDI octave mapping saved.";
+        } catch (error) {
+            statusText.textContent = error.message;
+        }
+    });
+
+
+    updateStatus();
+});
+</script>
+
+
+{% endblock %}

@@ -1320,6 +1320,10 @@
    'C:\\Users\\giuli\\Documents\\Python Projekte\\DMX-ShowControl - '
    'EN\\DMX-ShowControl\\fade_manager.py',
    'PYMODULE'),
+  ('file_open_ipc',
+   'C:\\Users\\giuli\\Documents\\Python Projekte\\DMX-ShowControl - '
+   'EN\\DMX-ShowControl\\file_open_ipc.py',
+   'PYMODULE'),
   ('fileinput',
    'C:\\Program '
    'Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\\Lib\\fileinput.py',

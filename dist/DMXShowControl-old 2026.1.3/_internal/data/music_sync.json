@@ -1,0 +1,41 @@
+{
+    "enabled": true,
+    "every_beats": 5,
+    "actions": [
+        {
+            "id": 1,
+            "enabled": true,
+            "type": "scene",
+            "target": "pos1",
+            "phase": 0
+        },
+        {
+            "id": 2,
+            "enabled": true,
+            "type": "scene",
+            "target": "pos2",
+            "phase": 1
+        },
+        {
+            "id": 3,
+            "enabled": true,
+            "type": "scene",
+            "target": "pos3",
+            "phase": 3
+        },
+        {
+            "id": 4,
+            "enabled": true,
+            "type": "fade",
+            "target": "1",
+            "phase": 2
+        },
+        {
+            "id": 5,
+            "enabled": true,
+            "type": "fade",
+            "target": "2",
+            "phase": 4
+        }
+    ]
+}

@@ -515,7 +515,7 @@ enctype="multipart/form-data">
 id="import-file"
 name="file"
 type="file"
-accept=".dmx"
+accept=".dmx,.zip"
 hidden
 onchange="importDMX()">
 
@@ -525,13 +525,14 @@ onchange="importDMX()">
 type="button"
 onclick="document.getElementById('import-file').click()">
 
-⬆ Import Configuration (.dmx)
+⬆ Import Configuration (.dmx / .zip)
 
 </button>
 
 
 </form>
 
+<p id="configuration-import-status" role="status" aria-live="polite"></p>
 
 </div>
 
@@ -545,48 +546,49 @@ onclick="document.getElementById('import-file').click()">
 
 
 
-<!-- Wartung -->
+<div class="card">
+    <h2>Settings Backup</h2>
+    <p style="color:#999;">Export or import application settings as a separate .dmxsettings file.</p>
+    <div class="scene-actions">
+        <button type="button" class="btn-primary" onclick="exportSettings()">Export Settings</button>
+        <form id="settingsImportForm" action="/settings/import-settings" method="post" enctype="multipart/form-data">
+            <input id="settings-import-file" name="file" type="file" accept=".dmxsettings,.json" hidden onchange="importSettings()">
+            <button type="button" class="btna" onclick="document.getElementById('settings-import-file').click()">Import Settings</button>
+        </form>
+    </div>
+    <p id="settings-import-status" role="status" aria-live="polite"></p>
+</div>
+
+<!-- Maintenance -->
 
 
-<div class="card" style="opacity: 0.3;">
+<div class="card">
 
 
 <h3>
-🧹 Maintenance (Comming soon)
+Maintenance
 </h3>
 <div class="scene-actions">
 
 
-<button
-class="btn-primary"
-type="button"
-disabled
-onclick="window.location='/settings/reset/settings'">
-
-Reset Settings
-
-</button>
+<form method="post" action="/settings/reset/settings" onsubmit="return confirm('Reset application settings to their defaults?')">
+    <button class="btn-primary" type="submit">Reset Settings</button>
+</form>
 
 
 
-<button
-class="btn-danger"
-type="button"
-disabled
-onclick="window.location='/settings/reset/all'">
-
-Delete All Data
-
-</button>
+<form id="deleteAllDataForm" method="post" action="/settings/reset/all" onsubmit="return deleteAllData(event, this)">
+    <button class="btn-danger" type="submit">Delete All Data</button>
+</form>
 </div>
 
+<p id="maintenance-status" role="status" aria-live="polite"></p>
 
 <p style="margin-top:15px;color:#999;">
 
 
-"Reset Settings" only resets the settings.
-
-"Delete All Data" removes devices, triggers, strobes, scenes, fades, and settings.
+Reset Settings restores application settings to their defaults.
+Delete All Data creates and downloads Backup.zip, then removes all show data and settings.
 
 
 </p>
@@ -603,37 +605,110 @@ Delete All Data
 <script>
 
 
-function importDMX(){
-
-
-let file =
-document.getElementById(
-"import-file"
-);
-
-
-
-if(file.files.length > 0){
-
-
-if(confirm(
-"Import Configuration?"
-)){
-
-
-document
-.getElementById(
-"importForm"
-)
-.submit();
-
-
+function exportSettings() {
+    const url = "/settings/export-settings";
+    if (window.pywebview?.api?.open_browser) {
+        window.pywebview.api.open_browser(window.location.origin + url);
+        return;
+    }
+    window.location.href = url;
 }
 
+async function importSettings() {
+    const form = document.getElementById("settingsImportForm");
+    const input = document.getElementById("settings-import-file");
+    const status = document.getElementById("settings-import-status");
+    if (!input.files.length) return;
+    if (!confirm("Import these application settings? Current settings will be replaced.")) {
+        input.value = "";
+        return;
+    }
 
+    status.textContent = "Importing settings...";
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Settings import failed.");
+        }
+        status.textContent = "Settings imported successfully.";
+        window.location.reload();
+    } catch (error) {
+        status.textContent = error.message;
+        input.value = "";
+    }
 }
 
+async function deleteAllData(event, form) {
+    event.preventDefault();
+    if (!confirm("A complete backup named Backup.zip will be created and downloaded before all show data and settings are deleted. Continue?")) {
+        return false;
+    }
 
+    const button = form.querySelector("button[type=submit]");
+    const status = document.getElementById("maintenance-status");
+    button.disabled = true;
+    status.textContent = "Creating backup and resetting data...";
+
+    try {
+        const response = await fetch(form.action, { method: "POST" });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Could not reset application data.");
+        }
+
+        const downloadUrl = window.location.origin + result.download_url;
+        if (window.pywebview?.api?.open_browser) {
+            await window.pywebview.api.open_browser(downloadUrl);
+        } else {
+            const link = document.createElement("a");
+            link.href = downloadUrl;
+            link.download = "Backup.zip";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+        status.textContent = "All data was reset. The Backup.zip backup is ready to download.";
+        window.setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+    }
+    return false;
+}
+async function importDMX() {
+    const fileInput = document.getElementById("import-file");
+    const form = document.getElementById("importForm");
+    const status = document.getElementById("configuration-import-status");
+    if (!fileInput.files.length) return;
+
+    const isBackup = fileInput.files[0].name.toLowerCase().endsWith(".zip");
+    const prompt = isBackup
+        ? "Restore this backup? It will replace all current show data and settings."
+        : "Import this configuration? It will add the selected show data.";
+    if (!confirm(prompt)) {
+        fileInput.value = "";
+        return;
+    }
+
+    status.textContent = isBackup ? "Checking and restoring backup..." : "Importing configuration...";
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form)
+        });
+        if (!response.ok) {
+            throw new Error((await response.text()) || "Import failed.");
+        }
+        status.textContent = isBackup ? "Backup restored successfully." : "Configuration imported successfully.";
+        window.location.reload();
+    } catch (error) {
+        status.textContent = error.message;
+        fileInput.value = "";
+    }
 }
 
 

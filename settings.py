@@ -1,5 +1,6 @@
 import json
 import os
+from copy import deepcopy
 
 
 SETTINGS_FILE = "data/settings.json"
@@ -8,7 +9,7 @@ VERSION = 1
 
 DEFAULT_SETTINGS = {
 
-    "app-version": "2026.1.1",
+    "app-version": "2026.1.4",
     "network_mode": "lan",
     "port": 5000,
     "refresh_rate": 50,
@@ -123,6 +124,43 @@ class SettingsManager:
                 f,
                 indent=4
             )
+
+    def validate(self, values):
+        if not isinstance(values, dict):
+            raise ValueError("Settings data must be an object.")
+
+        updated = deepcopy(DEFAULT_SETTINGS)
+        updated.update(values)
+
+        if updated.get("network_mode") not in ("local", "lan"):
+            raise ValueError("Network mode must be 'local' or 'lan'.")
+        if isinstance(updated.get("port"), bool) or not isinstance(updated.get("port"), int) or not 1 <= updated["port"] <= 65535:
+            raise ValueError("Port must be an integer between 1 and 65535.")
+        if isinstance(updated.get("refresh_rate"), bool) or not isinstance(updated.get("refresh_rate"), int) or not 20 <= updated["refresh_rate"] <= 1000:
+            raise ValueError("Refresh rate must be an integer between 20 and 1000.")
+        if not isinstance(updated.get("create_qr"), bool):
+            raise ValueError("QR code setting must be true or false.")
+        if updated.get("mode") not in ("edit", "show"):
+            raise ValueError("Mode must be 'edit' or 'show'.")
+        if not isinstance(updated.get("external_applications"), list):
+            raise ValueError("External applications must be a list.")
+        if any(not isinstance(item, dict) for item in updated["external_applications"]):
+            raise ValueError("Each external application setting must be an object.")
+        if not isinstance(updated.get("midi_input_port"), str):
+            raise ValueError("MIDI input port must be a string.")
+
+        return updated
+
+    def replace(self, values):
+        updated = self.validate(values)
+        self.settings = updated
+        self.save()
+        return deepcopy(self.settings)
+
+    def reset(self):
+        self.settings = deepcopy(DEFAULT_SETTINGS)
+        self.save()
+        return deepcopy(self.settings)
 
 
 

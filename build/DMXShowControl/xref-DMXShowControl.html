@@ -26,6 +26,7 @@ imports:
  &#8226;   <a href="#codecs">codecs</a>
  &#8226;   <a href="#collections">collections</a>
  &#8226;   <a href="#copyreg">copyreg</a>
+ &#8226;   <a href="#ctypes">ctypes</a>
  &#8226;   <a href="#dmx_manager">dmx_manager</a>
  &#8226;   <a href="#encodings">encodings</a>
  &#8226;   <a href="#encodings.aliases">encodings.aliases</a>
@@ -160,6 +161,7 @@ imports:
  &#8226;   <a href="#engineio.async_drivers.threading">engineio.async_drivers.threading</a>
  &#8226;   <a href="#engineio.async_drivers.tornado">engineio.async_drivers.tornado</a>
  &#8226;   <a href="#enum">enum</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#functools">functools</a>
  &#8226;   <a href="#genericpath">genericpath</a>
  &#8226;   <a href="#heapq">heapq</a>
@@ -224,6 +226,7 @@ imports:
  &#8226;   <a href="#rtmidi.midiconstants">rtmidi.midiconstants</a>
  &#8226;   <a href="#rtmidi.midiutil">rtmidi.midiutil</a>
  &#8226;   <a href="#rtmidi.version">rtmidi.version</a>
+ &#8226;   <a href="#secrets">secrets</a>
  &#8226;   <a href="#sequence_manager">sequence_manager</a>
  &#8226;   <a href="#serial">serial</a>
  &#8226;   <a href="#serial.__main__">serial.__main__</a>
@@ -6732,6 +6735,7 @@ imported by:
 imports:
     <a href="#audio.audio_analyzer">audio.audio_analyzer</a>
  &#8226;   <a href="#audio_sequence_manager">audio_sequence_manager</a>
+ &#8226;   <a href="#datetime">datetime</a>
  &#8226;   <a href="#device_manager">device_manager</a>
  &#8226;   <a href="#dmx_manager">dmx_manager</a>
  &#8226;   <a href="#export_manager">export_manager</a>
@@ -6740,7 +6744,9 @@ imports:
  &#8226;   <a href="#fade_engine">fade_engine</a>
  &#8226;   <a href="#fade_manager">fade_manager</a>
  &#8226;   <a href="#flask">flask</a>
+ &#8226;   <a href="#hmac">hmac</a>
  &#8226;   <a href="#import_manager">import_manager</a>
+ &#8226;   <a href="#io">io</a>
  &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#midi_manager">midi_manager</a>
  &#8226;   <a href="#mido">mido</a>
@@ -6748,6 +6754,7 @@ imports:
  &#8226;   <a href="#music_show_engine">music_show_engine</a>
  &#8226;   <a href="#network">network</a>
  &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
  &#8226;   <a href="#re">re</a>
  &#8226;   <a href="#reference_checker">reference_checker</a>
  &#8226;   <a href="#scene_manager">scene_manager</a>
@@ -6755,12 +6762,15 @@ imports:
  &#8226;   <a href="#serial_manager">serial_manager</a>
  &#8226;   <a href="#settings">settings</a>
  &#8226;   <a href="#show_controller">show_controller</a>
+ &#8226;   <a href="#shutil">shutil</a>
  &#8226;   <a href="#strobe_manager">strobe_manager</a>
  &#8226;   <a href="#threading">threading</a>
  &#8226;   <a href="#time">time</a>
  &#8226;   <a href="#trigger_engine">trigger_engine</a>
  &#8226;   <a href="#trigger_manager">trigger_manager</a>
  &#8226;   <a href="#watcher">watcher</a>
+ &#8226;   <a href="#werkzeug.datastructures">werkzeug.datastructures</a>
+ &#8226;   <a href="#zipfile">zipfile</a>
 
   </div>
   <div class="import">
@@ -11454,6 +11464,7 @@ imported by:
  &#8226;   <a href="#serial.meta">serial.meta</a>
  &#8226;   <a href="#serial.model">serial.model</a>
  &#8226;   <a href="#serial.properties">serial.properties</a>
+ &#8226;   <a href="#settings">settings</a>
  &#8226;   <a href="#setuptools._distutils.compilers.C.cygwin">setuptools._distutils.compilers.C.cygwin</a>
  &#8226;   <a href="#setuptools._vendor.backports.tarfile">setuptools._vendor.backports.tarfile</a>
  &#8226;   <a href="#strobe_manager">strobe_manager</a>
@@ -13050,6 +13061,7 @@ imported by:
  &#8226;   <a href="#gevent.win32util">gevent.win32util</a>
  &#8226;   <a href="#keyboard._darwinkeyboard">keyboard._darwinkeyboard</a>
  &#8226;   <a href="#keyboard._winkeyboard">keyboard._winkeyboard</a>
+ &#8226;   <a href="#main.py">main.py</a>
  &#8226;   <a href="#mido.backends.portmidi">mido.backends.portmidi</a>
  &#8226;   <a href="#mido.backends.portmidi_init">mido.backends.portmidi_init</a>
  &#8226;   <a href="#multiprocessing.sharedctypes">multiprocessing.sharedctypes</a>
@@ -13357,6 +13369,7 @@ imports:
 imported by:
     <a href="#PIL._imagingcms">PIL._imagingcms</a>
  &#8226;   <a href="#_strptime">_strptime</a>
+ &#8226;   <a href="#app">app</a>
  &#8226;   <a href="#bottle">bottle</a>
  &#8226;   <a href="#calendar">calendar</a>
  &#8226;   <a href="#click.types">click.types</a>
@@ -17730,6 +17743,30 @@ imported by:
 </div>
 
 <div class="node">
+  <a name="file_open_ipc"></a>
+  <a target="code" href="///C:/Users/giuli/Documents/Python%20Projekte/DMX-ShowControl%20-%20EN/DMX-ShowControl/file_open_ipc.py" type="text/plain"><tt>file_open_ipc</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#getpass">getpass</a>
+ &#8226;   <a href="#hashlib">hashlib</a>
+ &#8226;   <a href="#multiprocessing.connection">multiprocessing.connection</a>
+ &#8226;   <a href="#os">os</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#queue">queue</a>
+ &#8226;   <a href="#sys">sys</a>
+ &#8226;   <a href="#threading">threading</a>
+ &#8226;   <a href="#time">time</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#main.py">main.py</a>
+
+  </div>
+
+</div>
+
+<div class="node">
   <a name="fileinput"></a>
   <a target="code" href="///C:/Program%20Files/WindowsApps/PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0/Lib/fileinput.py" type="text/plain"><tt>fileinput</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
@@ -20491,6 +20528,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#click.termui">click.termui</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#future.backports.urllib.request">future.backports.urllib.request</a>
  &#8226;   <a href="#urllib.request">urllib.request</a>
  &#8226;   <a href="#werkzeug.debug">werkzeug.debug</a>
@@ -28430,6 +28468,7 @@ imported by:
     <a href="#bottle">bottle</a>
  &#8226;   <a href="#charset_normalizer.models">charset_normalizer.models</a>
  &#8226;   <a href="#cryptography.x509.extensions">cryptography.x509.extensions</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#flask.sessions">flask.sessions</a>
  &#8226;   <a href="#future.backports.urllib.request">future.backports.urllib.request</a>
  &#8226;   <a href="#geventwebsocket.handler">geventwebsocket.handler</a>
@@ -28502,7 +28541,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#bottle">bottle</a>
+    <a href="#app">app</a>
+ &#8226;   <a href="#bottle">bottle</a>
  &#8226;   <a href="#cryptography.hazmat.primitives.constant_time">cryptography.hazmat.primitives.constant_time</a>
  &#8226;   <a href="#itsdangerous.signer">itsdangerous.signer</a>
  &#8226;   <a href="#multiprocessing.connection">multiprocessing.connection</a>
@@ -28867,7 +28907,13 @@ imported by:
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#copy">copy</a>
+ &#8226;   <a href="#io">io</a>
  &#8226;   <a href="#json">json</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#shutil">shutil</a>
+ &#8226;   <a href="#stat">stat</a>
+ &#8226;   <a href="#tempfile">tempfile</a>
+ &#8226;   <a href="#zipfile">zipfile</a>
 
   </div>
   <div class="import">
@@ -29879,6 +29925,7 @@ imported by:
  &#8226;   <a href="#_compression">_compression</a>
  &#8226;   <a href="#_pyrepl.pager">_pyrepl.pager</a>
  &#8226;   <a href="#_pyrepl.windows_console">_pyrepl.windows_console</a>
+ &#8226;   <a href="#app">app</a>
  &#8226;   <a href="#asyncio.proactor_events">asyncio.proactor_events</a>
  &#8226;   <a href="#asyncio.unix_events">asyncio.unix_events</a>
  &#8226;   <a href="#base64">base64</a>
@@ -29929,6 +29976,7 @@ imported by:
  &#8226;   <a href="#http.client">http.client</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#http.server">http.server</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
  &#8226;   <a href="#importlib.resources._adapters">importlib.resources._adapters</a>
  &#8226;   <a href="#importlib.resources.abc">importlib.resources.abc</a>
  &#8226;   <a href="#importlib_resources._adapters">importlib_resources._adapters</a>
@@ -33039,6 +33087,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#concurrent.futures.process">concurrent.futures.process</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#multiprocessing">multiprocessing</a>
  &#8226;   <a href="#multiprocessing.context">multiprocessing.context</a>
  &#8226;   <a href="#multiprocessing.forkserver">multiprocessing.forkserver</a>
@@ -40825,6 +40874,7 @@ imported by:
  &#8226;   <a href="#engineio.middleware">engineio.middleware</a>
  &#8226;   <a href="#external_application_manager">external_application_manager</a>
  &#8226;   <a href="#fade_manager">fade_manager</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#fileinput">fileinput</a>
  &#8226;   <a href="#flask.app">flask.app</a>
  &#8226;   <a href="#flask.blueprints">flask.blueprints</a>
@@ -41600,7 +41650,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#audio_sequence_manager">audio_sequence_manager</a>
+    <a href="#app">app</a>
+ &#8226;   <a href="#audio_sequence_manager">audio_sequence_manager</a>
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
  &#8226;   <a href="#clr_loader">clr_loader</a>
  &#8226;   <a href="#clr_loader.ffi">clr_loader.ffi</a>
@@ -41610,8 +41661,10 @@ imported by:
  &#8226;   <a href="#clr_loader.util">clr_loader.util</a>
  &#8226;   <a href="#clr_loader.util.find">clr_loader.util.find</a>
  &#8226;   <a href="#clr_loader.util.runtime_spec">clr_loader.util.runtime_spec</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#flask.sansio.scaffold">flask.sansio.scaffold</a>
  &#8226;   <a href="#gevent.tests.test__execmodules">gevent.tests.test__execmodules</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
  &#8226;   <a href="#importlib.metadata">importlib.metadata</a>
  &#8226;   <a href="#importlib.resources._common">importlib.resources._common</a>
  &#8226;   <a href="#importlib.resources.abc">importlib.resources.abc</a>
@@ -43855,6 +43908,7 @@ imported by:
  &#8226;   <a href="#concurrent.futures.thread">concurrent.futures.thread</a>
  &#8226;   <a href="#engineio.async_drivers.threading">engineio.async_drivers.threading</a>
  &#8226;   <a href="#engineio.client">engineio.client</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#gevent.queue">gevent.queue</a>
  &#8226;   <a href="#gevent.tests.test__monkey">gevent.tests.test__monkey</a>
  &#8226;   <a href="#gevent.tests.test__queue">gevent.tests.test__queue</a>
@@ -45067,6 +45121,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#engineio.base_server">engineio.base_server</a>
+ &#8226;   <a href="#main.py">main.py</a>
  &#8226;   <a href="#multiprocessing.shared_memory">multiprocessing.shared_memory</a>
  &#8226;   <a href="#werkzeug.security">werkzeug.security</a>
 
@@ -46274,7 +46329,8 @@ imported by:
   <a target="code" href="///C:/Users/giuli/Documents/Python%20Projekte/DMX-ShowControl%20-%20EN/DMX-ShowControl/settings.py" type="text/plain"><tt>settings</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
-    <a href="#json">json</a>
+    <a href="#copy">copy</a>
+ &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#os">os</a>
 
   </div>
@@ -50361,6 +50417,7 @@ imports:
 imported by:
     <a href="#PIL.EpsImagePlugin">PIL.EpsImagePlugin</a>
  &#8226;   <a href="#PIL.ImageShow">PIL.ImageShow</a>
+ &#8226;   <a href="#app">app</a>
  &#8226;   <a href="#argparse">argparse</a>
  &#8226;   <a href="#cffi.verifier">cffi.verifier</a>
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
@@ -50370,6 +50427,7 @@ imported by:
  &#8226;   <a href="#clr_loader.util.find">clr_loader.util.find</a>
  &#8226;   <a href="#ctypes.util">ctypes.util</a>
  &#8226;   <a href="#http.server">http.server</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
  &#8226;   <a href="#multiprocessing.util">multiprocessing.util</a>
  &#8226;   <a href="#numpy.f2py._backends._distutils">numpy.f2py._backends._distutils</a>
  &#8226;   <a href="#numpy.f2py._backends._meson">numpy.f2py._backends._meson</a>
@@ -51650,6 +51708,7 @@ imported by:
  &#8226;   <a href="#genericpath">genericpath</a>
  &#8226;   <a href="#gevent.os">gevent.os</a>
  &#8226;   <a href="#glob">glob</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
  &#8226;   <a href="#jinja2.bccache">jinja2.bccache</a>
  &#8226;   <a href="#main.py">main.py</a>
  &#8226;   <a href="#netrc">netrc</a>
@@ -52081,6 +52140,7 @@ imported by:
  &#8226;   <a href="#engineio.async_socket">engineio.async_socket</a>
  &#8226;   <a href="#engineio.socket">engineio.socket</a>
  &#8226;   <a href="#enum">enum</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#fileinput">fileinput</a>
  &#8226;   <a href="#flask.app">flask.app</a>
  &#8226;   <a href="#flask.cli">flask.cli</a>
@@ -52599,6 +52659,7 @@ imported by:
  &#8226;   <a href="#gevent.tests.test__fileobject">gevent.tests.test__fileobject</a>
  &#8226;   <a href="#gevent.tests.test__subprocess">gevent.tests.test__subprocess</a>
  &#8226;   <a href="#gevent.tests.test__threading_fork_from_dummy">gevent.tests.test__threading_fork_from_dummy</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
  &#8226;   <a href="#importlib.resources._common">importlib.resources._common</a>
  &#8226;   <a href="#importlib_resources._common">importlib_resources._common</a>
  &#8226;   <a href="#jinja2.bccache">jinja2.bccache</a>
@@ -52786,6 +52847,7 @@ imported by:
  &#8226;   <a href="#engineio.base_client">engineio.base_client</a>
  &#8226;   <a href="#engineio.client">engineio.client</a>
  &#8226;   <a href="#fade_engine">fade_engine</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#future.backports.http.cookiejar">future.backports.http.cookiejar</a>
  &#8226;   <a href="#gevent.testing.util">gevent.testing.util</a>
  &#8226;   <a href="#gevent.tests.lock_tests">gevent.tests.lock_tests</a>
@@ -52982,6 +53044,7 @@ imported by:
  &#8226;   <a href="#engineio.socket">engineio.socket</a>
  &#8226;   <a href="#external_application_manager">external_application_manager</a>
  &#8226;   <a href="#fade_engine">fade_engine</a>
+ &#8226;   <a href="#file_open_ipc">file_open_ipc</a>
  &#8226;   <a href="#future.backports.datetime">future.backports.datetime</a>
  &#8226;   <a href="#future.backports.email._parseaddr">future.backports.email._parseaddr</a>
  &#8226;   <a href="#future.backports.email.generator">future.backports.email.generator</a>
@@ -58617,7 +58680,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#flask.app">flask.app</a>
+    <a href="#app">app</a>
+ &#8226;   <a href="#flask.app">flask.app</a>
  &#8226;   <a href="#flask.sessions">flask.sessions</a>
  &#8226;   <a href="#flask.typing">flask.typing</a>
  &#8226;   <a href="#werkzeug.datastructures.accept">werkzeug.datastructures.accept</a>
@@ -61159,7 +61223,9 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#importlib.metadata">importlib.metadata</a>
+    <a href="#app">app</a>
+ &#8226;   <a href="#import_manager">import_manager</a>
+ &#8226;   <a href="#importlib.metadata">importlib.metadata</a>
  &#8226;   <a href="#importlib.resources.readers">importlib.resources.readers</a>
  &#8226;   <a href="#importlib_resources.compat.py39">importlib_resources.compat.py39</a>
  &#8226;   <a href="#jinja2.environment">jinja2.environment</a>

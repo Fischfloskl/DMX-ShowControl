@@ -113,6 +113,27 @@
             "keys": [
                 "2"
             ]
+        },
+        {
+            "id": 13,
+            "actions": [
+                {
+                    "type": "dmx_clear",
+                    "target": "",
+                    "operation": "stop_all"
+                },
+                {
+                    "type": "dmx_clear",
+                    "target": "",
+                    "operation": "clear_dmx"
+                }
+            ],
+            "name": "reset DMX",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "backspace"
+            ]
         }
     ]
 }

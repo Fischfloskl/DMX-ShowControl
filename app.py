@@ -1,4 +1,4 @@
-from flask import Flask, render_template, jsonify, request, redirect, make_response
+from flask import Flask, render_template, jsonify, request, redirect, make_response, send_file
 from extensions import socketio, emit
 from strobe_manager import StrobeManager
 from serial_manager import SerialManager
@@ -27,8 +27,15 @@ from midi_manager import MidiManager
 import re
 import os
 import json
+import hmac
+import zipfile
 import threading
 import time
+import shutil
+from pathlib import Path
+from io import BytesIO
+from werkzeug.datastructures import FileStorage
+from datetime import datetime
 import mido
 
 
@@ -183,7 +190,8 @@ import_manager = ImportManager(
     sequence_manager,
     audio_sequence_manager,
     trigger_manager,
-    devices
+    devices,
+    settings
 )
 external_application_manager = ExternalApplicationManager(settings)
 
@@ -382,8 +390,62 @@ def inject_globals():
         "settings": settings,
         "config": settings.settings,
         "mode": settings.get("mode"),
-        "problems": reference_checker.check()
+        "problems": reference_checker.check(),
+        "file_open_token": app.config.get("FILE_OPEN_TOKEN", "")
     }
+
+
+def _authorized_file_open_request():
+    token = app.config.get("FILE_OPEN_TOKEN")
+    return (
+        bool(token)
+        and request.remote_addr in {"127.0.0.1", "::1"}
+        and hmac.compare_digest(request.headers.get("X-File-Open-Token", ""), token)
+    )
+
+
+@app.get("/api/file-open/pending")
+def pending_open_files():
+    if not _authorized_file_open_request():
+        return jsonify({"error": "Unauthorized."}), 403
+    coordinator = app.config.get("FILE_OPEN_COORDINATOR")
+    if coordinator is None:
+        return jsonify({"files": []})
+    return jsonify({"files": coordinator.take_pending()})
+
+
+@app.post("/api/file-open/import")
+def import_opened_file():
+    if not _authorized_file_open_request():
+        return jsonify({"error": "Unauthorized."}), 403
+
+    path_value = (request.get_json(silent=True) or {}).get("path", "")
+    if not isinstance(path_value, str) or not path_value.strip():
+        return jsonify({"error": "No file path was provided."}), 400
+    try:
+        path = Path(path_value).expanduser()
+    except (OSError, ValueError):
+        return jsonify({"error": "The selected file path is invalid."}), 400
+    if path.suffix.lower() != ".dmx":
+        return jsonify({"error": "Only .dmx files can be opened this way."}), 400
+    try:
+        is_file = path.is_file()
+    except (OSError, ValueError):
+        is_file = False
+    if not is_file:
+        return jsonify({"error": "The selected file does not exist or is not a file."}), 400
+
+    try:
+        contents = path.read_bytes()
+        if zipfile.is_zipfile(BytesIO(contents)):
+            return jsonify({"error": "This file contains a ZIP backup. Open ZIP backups from Settings so the replacement confirmation is shown."}), 400
+        upload = FileStorage(stream=BytesIO(contents), filename=path.name)
+        import_manager.import_file(upload)
+        app.logger.info("Imported DMX file opened from Windows: %s", path)
+        return jsonify({"success": True, "filename": path.name})
+    except Exception as error:
+        app.logger.exception("Could not import DMX file opened from Windows: %s", path)
+        return jsonify({"error": str(error) or "The DMX file could not be imported."}), 400
 
 
 @app.route("/visualizer")
@@ -1906,6 +1968,188 @@ def settings_page():
     )
 
 
+@app.get("/settings/export-settings")
+def export_settings_file():
+    export_data = {
+        "type": "DMX-ShowControl-Settings",
+        "version": 1,
+        "created": datetime.now().isoformat(),
+        "data": settings.settings,
+    }
+    response = make_response(json.dumps(export_data, indent=4, ensure_ascii=False))
+    response.headers["Content-Type"] = "application/json; charset=utf-8"
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="DMXShowControl_Settings.dmxsettings"'
+    )
+    return response
+
+
+@app.post("/settings/import-settings")
+def import_settings_file():
+    uploaded_file = request.files.get("file")
+    if uploaded_file is None or not uploaded_file.filename:
+        return jsonify(success=False, error="Select a settings file to import."), 400
+
+    try:
+        content = json.load(uploaded_file.stream)
+        if not isinstance(content, dict) or content.get("type") not in (
+            "DMX-ShowControl-Settings",
+            "settings",
+        ):
+            raise ValueError("This is not a supported settings file.")
+
+        values = content.get("data")
+        if not isinstance(values, dict):
+            raise ValueError("Settings data must be an object.")
+
+        settings.replace(values)
+        external_application_manager.applications = [
+            {
+                "path": item.get("path", ""),
+                "start_with_app": item.get("start_with_app", True),
+                "stop_with_app": item.get("stop_with_app", True),
+                "processes": [],
+                "started_at": None,
+            }
+            for item in settings.get_external_applications()
+            if isinstance(item, dict)
+        ]
+        midi_manager.connect(settings.midi_input_port or "")
+        return jsonify(success=True)
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError, TypeError) as error:
+        return jsonify(success=False, error=str(error)), 400
+
+
+@app.post("/settings/reset/settings")
+def reset_settings():
+    settings.reset()
+    midi_manager.connect(settings.midi_input_port or "")
+    external_application_manager.applications = []
+    return redirect("/settings")
+
+
+@app.post("/settings/reset/all")
+def delete_all_data():
+    # The managers in this application store all runtime data relative to cwd.
+    application_root = Path.cwd().resolve()
+    data_path = application_root / "data"
+    is_junction = getattr(data_path, "is_junction", lambda: False)
+    if data_path.is_symlink() or is_junction():
+        return "Refusing to delete a redirected data directory.", 400
+
+    data_directory = data_path.resolve()
+    if data_directory.parent != application_root:
+        return "Refusing to delete data outside the application directory.", 400
+    if data_directory.exists() and not data_directory.is_dir():
+        return "The application data path is not a directory.", 400
+    archive_buffer = BytesIO()
+
+    # Build the complete backup before touching any application data.
+    with zipfile.ZipFile(archive_buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        if data_directory.exists():
+            for item in sorted(data_directory.rglob("*")):
+                if item.is_file() and not item.is_symlink():
+                    resolved_item = item.resolve()
+                    if data_directory not in resolved_item.parents:
+                        continue
+                    archive.write(
+                        resolved_item,
+                        Path("data") / item.relative_to(data_directory),
+                    )
+
+    archive_buffer.seek(0)
+
+    export_directory = application_root / "exports"
+    if export_directory.is_symlink() or getattr(
+        export_directory, "is_junction", lambda: False
+    )():
+        return "Refusing to write a backup to a redirected export directory.", 400
+    export_directory.mkdir(parents=True, exist_ok=True)
+    backup_path = export_directory / "Backup.zip"
+    if backup_path.is_symlink():
+        return "Refusing to overwrite a redirected backup file.", 400
+    backup_path.write_bytes(archive_buffer.getvalue())
+
+    # Stop playback before removing configuration used by active workers.
+    show_controller.stop_all(reset_dmx=False)
+    stop_audio_sequence()
+    show_controller.reset()
+
+    # Only remove direct children of the application's data directory.
+    if data_directory.exists():
+        for item in data_directory.iterdir():
+            if item.is_symlink():
+                item.unlink()
+                continue
+            resolved_item = item.resolve()
+            if resolved_item.parent != data_directory:
+                raise ValueError("Refusing to remove data outside the data directory.")
+            if item.is_dir():
+                shutil.rmtree(resolved_item)
+            else:
+                item.unlink()
+
+    data_directory.mkdir(parents=True, exist_ok=True)
+
+    # Rebuild every manager from empty/default state.
+    devices.devices = []
+    devices.save()
+    scene_manager.scenes = []
+    scene_manager.save()
+    fade_manager.fades = []
+    fade_manager.save()
+    strobe_manager.strobes = []
+    strobe_manager.save()
+    sequence_manager.sequences = []
+    sequence_manager.save()
+    trigger_manager.triggers = []
+    trigger_manager.save()
+
+    audio_sequence_manager.sequence_directory.mkdir(parents=True, exist_ok=True)
+    audio_sequence_manager.active_sequence = None
+    audio_sequence_manager.running = False
+    audio_sequence_manager.error = None
+    audio_sequence_manager.save_global_settings(
+        audio_sequence_manager.DEFAULT_GLOBAL_SETTINGS
+    )
+
+    music_show_engine.set_config({
+        "enabled": False,
+        "every_beats": 1,
+        "actions": [],
+    })
+    save_project(DEFAULT_PROJECT)
+    settings.reset()
+    midi_manager.connect(settings.midi_input_port or "")
+    external_application_manager.applications = []
+    trigger_engine.active_keys.clear()
+    trigger_engine.reset_timing()
+
+    return jsonify(success=True, download_url="/settings/download/backup")
+
+
+@app.get("/settings/download/backup")
+def download_all_data_backup():
+    application_root = Path.cwd().resolve()
+    export_directory = application_root / "exports"
+    is_junction = getattr(export_directory, "is_junction", lambda: False)
+    if export_directory.is_symlink() or is_junction():
+        return "The Backup.zip archive is not available.", 404
+    resolved_directory = export_directory.resolve()
+    if resolved_directory.parent != application_root:
+        return "The Backup.zip archive is not available.", 404
+
+    backup_path = resolved_directory / "Backup.zip"
+    if not backup_path.is_file() or backup_path.is_symlink():
+        return "The Backup.zip archive is not available.", 404
+    return send_file(
+        backup_path,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name="Backup.zip",
+    )
+
+
 @app.route("/settings/midi-ports", methods=["GET"])
 def refresh_midi_ports():
     ports = midi_manager.get_input_names()
@@ -2080,14 +2324,44 @@ def import_show():
 
 
 
-    try:
+    trigger_engine_was_running = trigger_engine.running
 
-        import_manager.import_file(
-            file
+    try:
+        def stop_active_output():
+            trigger_engine.stop()
+            show_controller.stop_all(reset_dmx=False)
+            stop_audio_sequence()
+            show_controller.reset()
+
+        result = import_manager.import_file(
+            file,
+            before_replace=stop_active_output,
         )
+
+        if result.get("format") == "backup_zip":
+            music_show_engine.load()
+            midi_manager.connect(settings.midi_input_port or "")
+            external_application_manager.applications = [
+                {
+                    "path": item.get("path", ""),
+                    "start_with_app": item.get("start_with_app", True),
+                    "stop_with_app": item.get("stop_with_app", True),
+                    "processes": [],
+                    "started_at": None,
+                }
+                for item in settings.get_external_applications()
+                if isinstance(item, dict)
+            ]
+            trigger_engine.active_keys.clear()
+            trigger_engine.reset_timing()
+            if trigger_engine_was_running:
+                trigger_engine.start()
 
 
     except Exception as e:
+
+        if trigger_engine_was_running and not trigger_engine.running:
+            trigger_engine.start()
 
         print(e)
 

@@ -532,5 +532,53 @@ document.addEventListener("DOMContentLoaded", () => {
 
 </script>
 
+{% if file_open_token %}
+<script>
+(() => {
+    const token = {{ file_open_token | tojson }};
+    let checking = false;
+    let importedAny = false;
+    const headers = {"X-File-Open-Token": token};
+
+    async function checkOpenedFiles() {
+        if (checking) return;
+        checking = true;
+        try {
+            const response = await fetch("/api/file-open/pending", {headers});
+            if (!response.ok) return;
+            const data = await response.json();
+            const files = data.files || [];
+            for (const path of files) {
+                const filename = String(path).split(/[\\/]/).pop();
+                if (!confirm(`Import "${filename}" and add its show data to the current project?`)) continue;
+                const result = await fetch("/api/file-open/import", {
+                    method: "POST",
+                    headers: {...headers, "Content-Type": "application/json"},
+                    body: JSON.stringify({path})
+                });
+                const payload = await result.json().catch(() => ({}));
+                if (!result.ok) {
+                    alert(`Could not import "${filename}": ${payload.error || "Unknown error."}`);
+                } else {
+                    importedAny = true;
+                }
+            }
+            if (!files.length && importedAny) {
+                importedAny = false;
+                window.location.reload();
+            }
+        } catch (error) {
+            console.error("Could not check for files opened through Windows:", error);
+        } finally {
+            checking = false;
+        }
+    }
+
+    setInterval(checkOpenedFiles, 1200);
+    checkOpenedFiles();
+})();
+</script>
+{% endif %}
+
 </body>
 </html>
