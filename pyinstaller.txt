@@ -2,3 +2,52 @@ python -m PyInstaller DMX-ShowControl.spec
 
 #OR:
 python -m PyInstaller --noconfirm --clean --onedir --windowed --name "DMXShowControl" --icon "assets/icon.ico" --add-data "templates;templates" --add-data "static;static" --add-data "data;data" --add-data "assets;assets" --collect-all serial --collect-submodules engineio.async_drivers --hidden-import=engineio.async_drivers.threading --hidden-import=serial.tools.list_ports --hidden-import=serial.tools.list_ports_windows --hidden-import=serial.serialwin32 --hidden-import=arduino_helper main.py
+
+!!!Note!!!
+Make shure to edit main.py as follows:
+
+# --------------------------------------------------
+# Logging and standard stream initialization
+# --------------------------------------------------
+"""# --> remove " for PyInstaller exe
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+
+LOG_FILE = BASE_DIR / "startup.log"
+
+_log = open(LOG_FILE, "w", encoding="utf-8", buffering=1)
+
+# Redirect all standard output
+sys.stdout = _log
+sys.stderr = _log
+
+# Prevent input() from accessing a missing console
+if sys.stdin is None:
+    sys.stdin = open(os.devnull, "r")#----
+"""
+print("MAIN START")
+
+
+
+# --------------------------------------------------
+# Logging and standard stream initialization
+# --------------------------------------------------
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+
+LOG_FILE = BASE_DIR / "startup.log"
+
+_log = open(LOG_FILE, "w", encoding="utf-8", buffering=1)
+
+# Redirect all standard output
+sys.stdout = _log
+sys.stderr = _log
+
+# Prevent input() from accessing a missing console
+if sys.stdin is None:
+    sys.stdin = open(os.devnull, "r")#----
+print("MAIN START")

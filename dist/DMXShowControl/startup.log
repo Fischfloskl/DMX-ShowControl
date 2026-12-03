@@ -1,0 +1,42 @@
+MAIN START
+Importing project modules...
+Device file not found. Creating a new file.
+Webinterface:
+http://192.168.1.112:5000
+Strobe-Datei nicht gefunden. Erstelle neue Datei.
+[MIDI] Kein Eingang ausgewählt.
+TriggerEngine gestartet
+Watcher aktiv: data
+All modules imported successfully.
+connecting to Arduino...
+🔎 Verfügbare COM-Ports: ['COM7', 'COM1']
+✅ Arduino gefunden auf COM7
+🔗 Verbindung hergestellt mit COM7
+Arduino connected
+Externe Anwendungen: []
+ * Serving Flask app 'app'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.112:5000
+Press CTRL+C to quit
+⬅️  Arduino sendet: I'm waiting for response: Quizconsole for Buzz
+⬅️  Arduino sendet: I'm waiting for response: Quizconsole for Buzz
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /static/network_qr.png HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /static/logo.png HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /static/css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /static/js/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /socket.io/?EIO=4&transport=polling&t=Q8zVM_F HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /api/file-open/pending HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "POST /socket.io/?EIO=4&transport=polling&t=Q8zVM_J&sid=VNQjIzcEQ88p4wiOAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /socket.io/?EIO=4&transport=polling&t=Q8zVM_K&sid=VNQjIzcEQ88p4wiOAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:20] "GET /static/favicon.png HTTP/1.1" 200 -
+⬅️  Arduino sendet: CONNECTED
+127.0.0.1 - - [03/Dec/2026 20:59:21] "GET /api/file-open/pending HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:22] "GET /api/file-open/pending HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:24] "GET /api/file-open/pending HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:25] "GET /api/file-open/pending HTTP/1.1" 200 -
+127.0.0.1 - - [03/Dec/2026 20:59:26] "GET /socket.io/?EIO=4&transport=websocket&sid=VNQjIzcEQ88p4wiOAAAA HTTP/1.1" 200 -
+DMX-ShowControl is shutting down...
