@@ -51,11 +51,12 @@ bool Lock_QUIZDMX = false;
 
 int current_event = 0;
 int wait_for_response_connection = 0;
+
 String c = "";
 void setup() {
   Serial.begin(115200);
   //lampe reset
-  DmxSimple.usePin(2); //digital output für DMX - serielle daten
+  DmxSimple.usePin(5); //digital output für DMX - serielle daten
   /*DmxSimple.write(1, 255);
   DmxSimple.write(31, 0);
   DmxSimple.write(33, 0);
