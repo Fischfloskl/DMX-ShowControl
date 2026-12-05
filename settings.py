@@ -1,9 +1,11 @@
 import json
 import os
 from copy import deepcopy
+from pathlib import Path
+from project_manager import project_manager
 
 
-SETTINGS_FILE = "data/settings.json"
+SETTINGS_FILE = str(Path(__file__).resolve().parent / "data" / "settings.json")
 
 VERSION = 1
 
@@ -46,14 +48,20 @@ class SettingsManager:
 
     def __init__(self):
 
+        self.file = str(project_manager.data_path("settings.json"))
         self.settings = DEFAULT_SETTINGS.copy()
+        self.load()
+
+    def set_project_directory(self, data_directory):
+        """Load application settings stored with the selected project."""
+        self.file = str(Path(data_directory) / "settings.json")
         self.load()
 
 
 
     def load(self):
 
-        if not os.path.exists(SETTINGS_FILE):
+        if not os.path.exists(self.file):
 
             self.save()
             return
@@ -62,7 +70,7 @@ class SettingsManager:
         try:
 
             with open(
-                SETTINGS_FILE,
+                self.file,
                 "r",
                 encoding="utf-8"
             ) as f:
@@ -72,7 +80,7 @@ class SettingsManager:
         except (json.JSONDecodeError, FileNotFoundError):
         
             print(
-                "settings.json ungültig oder leer - neue Datei erstellt"
+                "settings.json is invalid or empty - creating a new file"
             )
 
             content = []
@@ -85,11 +93,11 @@ class SettingsManager:
 
 
 
-        # Prüfen ob richtige Datei
+        # Check whether this is a valid settings file.
 
         if content.get("type") != "settings":
 
-            print("⚠️ Keine gültige Settings-Datei")
+            print("⚠️ Invalid settings file")
             return
 
 
@@ -114,7 +122,7 @@ class SettingsManager:
 
 
         with open(
-            SETTINGS_FILE,
+            self.file,
             "w",
             encoding="utf-8"
         ) as f:

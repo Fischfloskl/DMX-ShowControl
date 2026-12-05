@@ -2,15 +2,20 @@ import json
 import os
 import copy
 from name_helper import duplicate_name
+from project_manager import project_manager
 
 
 class SceneManager:
 
     def __init__(self):
 
-        self.file = "data/scenes.json"
+        self.file = str(project_manager.data_path("scenes.json"))
         self.scenes = []
 
+        self.load()
+
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "scenes.json")
         self.load()
 
 
@@ -36,7 +41,7 @@ class SceneManager:
         except (json.JSONDecodeError, FileNotFoundError):
 
             print(
-                "scenes.json ungültig oder leer - neue Datei erstellt"
+                "scenes.json is invalid or empty - creating a new file"
             )
 
             self.scenes = []
@@ -46,7 +51,7 @@ class SceneManager:
             return
 
 
-        # Einzelne Szene -> Liste machen
+        # Wrap a single scene in a list.
         if isinstance(content, dict):
 
             content = [content]
@@ -61,17 +66,14 @@ class SceneManager:
         self.load()
 
         print(
-            "Szenen neu geladen"
+            "Scenes reloaded"
         )
 
 
 
     def save(self):
 
-        os.makedirs(
-            "data",
-            exist_ok=True
-        )
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
 
 
         with open(
@@ -90,8 +92,8 @@ class SceneManager:
 
 
     def add(self, scene):
-
-        scene["id"] = self.get_next_id()
+        scene["name"] = self.validate_name(scene.get("name"))
+        scene.pop("id", None)
 
         # Standardstruktur
         if "devices" not in scene:
@@ -108,7 +110,7 @@ class SceneManager:
 
         for scene in self.scenes:
 
-            if scene["id"] == scene_id:
+            if scene.get("name") == str(scene_id):
 
                 return scene
 
@@ -137,7 +139,7 @@ class SceneManager:
 
         self.scenes = [
             s for s in self.scenes
-            if s["id"] != scene_id
+            if s.get("name") != str(scene_id)
         ]
 
         self.save()
@@ -214,16 +216,19 @@ class SceneManager:
 
 
     def get_next_id(self):
+        return None
 
-        if not self.scenes:
-
-            return 1
-
-
-        return max(
-            s["id"]
-            for s in self.scenes
-        ) + 1
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Scene name is required.")
+        if any(
+            str(scene.get("name", "")).casefold() == name.casefold()
+            and str(scene.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for scene in self.scenes
+        ):
+            raise ValueError(f'A scene named "{name}" already exists.')
+        return name
 
 
 
@@ -252,7 +257,7 @@ class SceneManager:
 
         new_scene = copy.deepcopy(scene)
 
-        new_scene["id"] = self.get_next_id()
+        new_scene.pop("id", None)
 
         new_scene["name"] = duplicate_name(
             scene["name"],

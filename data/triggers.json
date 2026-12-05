@@ -3,14 +3,13 @@
     "version": 2,
     "data": [
         {
-            "id": 1,
             "actions": [
                 {
                     "type": "scene",
-                    "target": "reset"
+                    "target": "reset - Imported 2"
                 }
             ],
-            "name": "reset",
+            "name": "light reset",
             "enabled": true,
             "type": "keyboard",
             "keys": [
@@ -18,11 +17,10 @@
             ]
         },
         {
-            "id": 6,
             "actions": [
                 {
                     "type": "scene",
-                    "target": "reset"
+                    "target": "reset - Imported 2"
                 }
             ],
             "name": "reset MIDI",
@@ -32,27 +30,29 @@
             "input_name": "G8"
         },
         {
-            "id": 8,
             "actions": [
                 {
                     "type": "audio_sequence",
-                    "target": "fast",
+                    "target": "Disco",
                     "operation": "stop"
+                },
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
                 }
             ],
             "name": "test audio stop",
-            "enabled": false,
+            "enabled": true,
             "type": "keyboard",
             "keys": [
                 "s"
             ]
         },
         {
-            "id": 9,
             "actions": [
                 {
                     "type": "audio_sequence",
-                    "target": "fast",
+                    "target": "Disco",
                     "operation": "start"
                 }
             ],
@@ -64,35 +64,47 @@
             ]
         },
         {
-            "id": 10,
             "actions": [
                 {
                     "type": "audio_sequence",
-                    "target": "fast",
+                    "target": "Disco",
                     "operation": "stop"
                 },
                 {
+                    "type": "sequence",
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "type": "keyboard",
+                    "keys": [
+                        "mediastop"
+                    ]
+                },
+                {
                     "type": "audio_sequence",
-                    "target": "fast",
-                    "operation": "stop"
+                    "target": "Disco",
+                    "operation": "start"
+                },
+                {
+                    "type": "sequence",
+                    "target": "reset - Imported 2"
                 }
             ],
-            "name": "test audio stop 3",
+            "name": "Light full",
             "enabled": true,
             "type": "keyboard",
             "keys": [
-                "s"
+                "enter"
             ]
         },
         {
-            "id": 11,
             "actions": [
                 {
                     "type": "scene",
-                    "target": "fast 1"
+                    "target": "Seq 1 blue"
                 }
             ],
-            "name": "scene 1",
+            "name": "1",
             "enabled": true,
             "type": "keyboard",
             "keys": [
@@ -100,14 +112,13 @@
             ]
         },
         {
-            "id": 12,
             "actions": [
                 {
-                    "type": "fade",
-                    "target": "testw"
+                    "type": "scene",
+                    "target": "Seq 2 Pop"
                 }
             ],
-            "name": "scene 2",
+            "name": "1 2",
             "enabled": true,
             "type": "keyboard",
             "keys": [
@@ -115,24 +126,364 @@
             ]
         },
         {
-            "id": 13,
             "actions": [
                 {
-                    "type": "dmx_clear",
-                    "target": "",
-                    "operation": "stop_all"
-                },
-                {
-                    "type": "dmx_clear",
-                    "target": "",
-                    "operation": "clear_dmx"
+                    "type": "scene",
+                    "target": "Seq 3 Dance"
                 }
             ],
-            "name": "reset DMX",
+            "name": "1 3",
             "enabled": true,
             "type": "keyboard",
             "keys": [
-                "backspace"
+                "3"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 4 Firestorm"
+                }
+            ],
+            "name": "1 4",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "4"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 5 Electro"
+                }
+            ],
+            "name": "1 5",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "5"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 6 toxic"
+                }
+            ],
+            "name": "1 6",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "6"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 7 golden"
+                }
+            ],
+            "name": "1 7",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "7"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 8 white explosion"
+                }
+            ],
+            "name": "1 8",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "8"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 9 rainbow"
+                }
+            ],
+            "name": "1 9",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "9"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 10 darkmode"
+                }
+            ],
+            "name": "1 10",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "0"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
+                }
+            ],
+            "name": "light reset - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "escape"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
+                }
+            ],
+            "name": "reset MIDI - Imported 2",
+            "enabled": true,
+            "type": "midi",
+            "input": 127,
+            "input_name": "G8"
+        },
+        {
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "Disco",
+                    "operation": "stop"
+                },
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
+                }
+            ],
+            "name": "test audio stop - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "s"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "Disco",
+                    "operation": "start"
+                }
+            ],
+            "name": "audio start - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "a"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "audio_sequence",
+                    "target": "Disco",
+                    "operation": "stop"
+                },
+                {
+                    "type": "sequence",
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "type": "keyboard",
+                    "keys": [
+                        "mediastop"
+                    ]
+                },
+                {
+                    "type": "audio_sequence",
+                    "target": "Disco",
+                    "operation": "start"
+                },
+                {
+                    "type": "sequence",
+                    "target": "reset - Imported 2"
+                }
+            ],
+            "name": "Light full - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "enter"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 1 blue"
+                }
+            ],
+            "name": "1 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "1"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 2 Pop"
+                }
+            ],
+            "name": "1 2 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "2"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 3 Dance"
+                }
+            ],
+            "name": "1 3 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "3"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 4 Firestorm"
+                }
+            ],
+            "name": "1 4 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "4"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 5 Electro"
+                }
+            ],
+            "name": "1 5 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "5"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 6 toxic"
+                }
+            ],
+            "name": "1 6 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "6"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 7 golden"
+                }
+            ],
+            "name": "1 7 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "7"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 8 white explosion"
+                }
+            ],
+            "name": "1 8 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "8"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 9 rainbow"
+                }
+            ],
+            "name": "1 9 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "9"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "Seq 10 darkmode"
+                }
+            ],
+            "name": "1 10 - Imported 2",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "0"
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "type": "scene",
+                    "target": "blue"
+                }
+            ],
+            "name": "blue",
+            "enabled": true,
+            "type": "keyboard",
+            "keys": [
+                "b"
             ]
         }
     ]

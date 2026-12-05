@@ -122,7 +122,7 @@ class AudioAnalyzer:
                 channels = min(2, int(info["maxInputChannels"]))
                 if channels < 1:
                     raise ValueError(
-                        "Das Gerät besitzt keine Eingangskanäle."
+                        "The device has no input channels."
                     )
 
                 sample_rate = int(info["defaultSampleRate"])

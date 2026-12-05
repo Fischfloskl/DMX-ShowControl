@@ -72,7 +72,7 @@ General
 <input
 type="hidden"
 name="id"
-value="{{ sequence.id }}">
+value="{{ sequence.name }}">
 
 
 
@@ -1008,7 +1008,7 @@ if(confirm(
 
 
 window.location.href =
-"/sequences/delete?id="+{{ sequence.id }};
+"/sequences/delete?id="+encodeURIComponent({{ sequence.name|tojson }});
 
 
 }

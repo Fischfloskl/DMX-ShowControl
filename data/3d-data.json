@@ -1,20 +1,21 @@
 {
-    "universeSize": 23,
-    "globalBeamLength": 16,
+    "universeSize": 30,
+    "globalBeamLength": 49,
     "globalBeamsVisible": true,
     "fixtures": [
         {
-            "id": 1,
-            "type": "static_lamp",
+            "id": 7,
+            "name": null,
+            "type": "twinbeam",
             "position": {
                 "x": 0,
-                "y": 9.8,
-                "z": -1.6
+                "y": 6,
+                "z": 0
             },
             "rotation": {
-                "x": -3.141592653589793,
-                "y": 1.2246467991473532e-16,
-                "z": -3.141592653589793
+                "x": 0,
+                "y": 0,
+                "z": 0
             },
             "scale": {
                 "x": 1,
@@ -22,12 +23,97 @@
                 "z": 1
             },
             "pan": 0,
-            "tilt": 343,
-            "color": "#ef9eff",
-            "colorWash": "#ef9eff",
-            "colorBeam": "#ef9eff",
+            "tilt": 0,
+            "color": "#ffffff",
+            "colorWash": "#ff0000",
+            "colorBeam": "#bb00ff",
+            "intensity": 5,
+            "angle": 20,
+            "beamAngleWash": 15,
+            "beamAngleBeam": 4,
+            "devices": [
+                {
+                    "channels": {
+                        "1": 0,
+                        "2": 0,
+                        "3": 0,
+                        "4": 0,
+                        "5": 0,
+                        "6": 0,
+                        "7": 0,
+                        "8": 0,
+                        "9": 0,
+                        "10": 0,
+                        "11": 0,
+                        "12": 0,
+                        "13": 0,
+                        "14": 0,
+                        "15": 0,
+                        "16": 0,
+                        "17": 0,
+                        "18": 0,
+                        "19": 0,
+                        "20": 0,
+                        "21": 0
+                    },
+                    "device_id": "MH 1 - Imported 2",
+                    "start_channel": 1
+                },
+                {
+                    "channels": {
+                        "1": 0,
+                        "2": 0,
+                        "3": 0,
+                        "4": 0,
+                        "5": 0,
+                        "6": 0,
+                        "7": 0,
+                        "8": 0,
+                        "9": 0,
+                        "10": 0,
+                        "11": 0,
+                        "12": 0,
+                        "13": 0,
+                        "14": 0,
+                        "15": 0,
+                        "16": 0,
+                        "17": 0,
+                        "18": 0,
+                        "19": 0,
+                        "20": 0,
+                        "21": 0
+                    },
+                    "device_id": "MH 1",
+                    "start_channel": 1
+                }
+            ]
+        },
+        {
+            "id": 8,
+            "name": null,
+            "type": "static_lamp",
+            "position": {
+                "x": 4.2,
+                "y": 6,
+                "z": 0
+            },
+            "rotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+            },
+            "scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+            },
+            "pan": 0,
+            "tilt": 0,
+            "color": "#ffd9a0",
+            "colorWash": "#ffffff",
+            "colorBeam": "#ffffff",
             "intensity": 255,
-            "angle": 37,
+            "angle": 26,
             "beamAngleWash": 25,
             "beamAngleBeam": 10,
             "devices": [
@@ -39,161 +125,30 @@
                         "4": 0,
                         "5": 0
                     },
-                    "device_id": 2,
+                    "device_id": "wash 1",
+                    "start_channel": 111
+                },
+                {
+                    "channels": {
+                        "1": 0,
+                        "2": 0,
+                        "3": 0,
+                        "4": 0,
+                        "5": 0
+                    },
+                    "device_id": "Wash 1 - Imported 2",
                     "start_channel": 26
                 }
             ]
         },
         {
-            "id": 2,
+            "id": 9,
+            "name": "wash 2",
             "type": "moving_head",
             "position": {
-                "x": -6,
-                "y": 9.600000000000001,
-                "z": -1.2000000000000002
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            },
-            "pan": 135.88235294117646,
-            "tilt": 314.47058823529414,
-            "color": "#00fffb",
-            "colorWash": "#00fffb",
-            "colorBeam": "#00fffb",
-            "intensity": 255,
-            "angle": 20,
-            "beamAngleWash": 25,
-            "beamAngleBeam": 10,
-            "devices": [
-                {
-                    "channels": {
-                        "1": 0,
-                        "2": 0,
-                        "3": 0,
-                        "4": 0,
-                        "5": 0,
-                        "6": 0,
-                        "7": 0,
-                        "8": 0,
-                        "9": 0,
-                        "10": 0,
-                        "11": 0,
-                        "12": 0,
-                        "13": 0,
-                        "14": 0,
-                        "15": 0,
-                        "16": 0,
-                        "17": 0,
-                        "18": 0,
-                        "19": 0,
-                        "20": 0,
-                        "21": 0
-                    },
-                    "device_id": 1,
-                    "start_channel": 1
-                }
-            ]
-        },
-        {
-            "id": 3,
-            "type": "moving_head",
-            "position": {
-                "x": 6,
-                "y": 9.600000000000001,
-                "z": -1.2000000000000002
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            },
-            "pan": 135.88235294117646,
-            "tilt": 314.47058823529414,
-            "color": "#00fffb",
-            "colorWash": "#00fffb",
-            "colorBeam": "#00fffb",
-            "intensity": 255,
-            "angle": 20,
-            "beamAngleWash": 25,
-            "beamAngleBeam": 10,
-            "devices": [
-                {
-                    "channels": {
-                        "1": 0,
-                        "2": 0,
-                        "3": 0,
-                        "4": 0,
-                        "5": 0,
-                        "6": 0,
-                        "7": 0,
-                        "8": 0,
-                        "9": 0,
-                        "10": 0,
-                        "11": 0,
-                        "12": 0,
-                        "13": 0,
-                        "14": 0,
-                        "15": 0,
-                        "16": 0,
-                        "17": 0,
-                        "18": 0,
-                        "19": 0,
-                        "20": 0,
-                        "21": 0
-                    },
-                    "device_id": 1,
-                    "start_channel": 1
-                }
-            ]
-        },
-        {
-            "id": 5,
-            "type": "led_bar",
-            "position": {
-                "x": -3.5,
-                "y": 9.700000000000001,
-                "z": -1.5
-            },
-            "rotation": {
-                "x": -5.551115123125783e-17,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            },
-            "pan": 0,
-            "tilt": 314,
-            "color": "#ffffff",
-            "colorWash": "#ffffff",
-            "colorBeam": "#ffffff",
-            "intensity": 255,
-            "angle": 40,
-            "beamAngleWash": 25,
-            "beamAngleBeam": 10,
-            "devices": []
-        },
-        {
-            "id": 6,
-            "type": "led_bar",
-            "position": {
-                "x": 3.5,
-                "y": 9.700000000000001,
-                "z": -1.5
+                "x": 1.5,
+                "y": 2.5,
+                "z": -0.75
             },
             "rotation": {
                 "x": 0,
@@ -206,188 +161,71 @@
                 "z": 1
             },
             "pan": 0,
-            "tilt": 314,
+            "tilt": 0,
             "color": "#ffffff",
             "colorWash": "#ffffff",
             "colorBeam": "#ffffff",
-            "intensity": 255,
-            "angle": 40,
+            "intensity": 5,
+            "angle": 20,
             "beamAngleWash": 25,
             "beamAngleBeam": 10,
-            "devices": []
-        },
-        {
-            "id": 7,
-            "type": "twinbeam",
-            "position": {
-                "x": 0,
-                "y": 9.600000000000001,
-                "z": -1.3
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            },
-            "pan": 135.88235294117646,
-            "tilt": 314.47058823529414,
-            "color": "#ff0000",
-            "colorWash": "#f6ebff",
-            "colorBeam": "#ff8800",
-            "intensity": 255,
-            "angle": 1,
-            "beamAngleWash": 60,
-            "beamAngleBeam": 33,
             "devices": [
                 {
+                    "device_id": "wash 2",
+                    "start_channel": 26,
                     "channels": {
                         "1": 0,
                         "2": 0,
                         "3": 0,
                         "4": 0,
-                        "5": 0,
-                        "6": 0,
-                        "7": 0,
-                        "8": 0,
-                        "9": 0,
-                        "10": 0,
-                        "11": 0,
-                        "12": 0,
-                        "13": 0,
-                        "14": 0,
-                        "15": 0,
-                        "16": 0,
-                        "17": 0,
-                        "18": 0,
-                        "19": 0,
-                        "20": 0,
-                        "21": 0
-                    },
-                    "device_id": 1,
-                    "start_channel": 1
+                        "5": 0
+                    }
+                }
+            ]
+        },
+        {
+            "id": 10,
+            "name": "Wash 2 - Imported 2",
+            "type": "moving_head",
+            "position": {
+                "x": 1.5,
+                "y": 2.5,
+                "z": 0.75
+            },
+            "rotation": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+            },
+            "scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+            },
+            "pan": 0,
+            "tilt": 0,
+            "color": "#ffffff",
+            "colorWash": "#ffffff",
+            "colorBeam": "#ffffff",
+            "intensity": 5,
+            "angle": 20,
+            "beamAngleWash": 25,
+            "beamAngleBeam": 10,
+            "devices": [
+                {
+                    "device_id": "Wash 2 - Imported 2",
+                    "start_channel": 31,
+                    "channels": {
+                        "1": 0,
+                        "2": 0,
+                        "3": 0,
+                        "4": 0,
+                        "5": 0
+                    }
                 }
             ]
         }
     ],
-    "stageObjects": [
-        {
-            "id": "ST1",
-            "type": "floor",
-            "position": {
-                "x": 0,
-                "y": 1,
-                "z": -4.3
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 0.8,
-                "y": 3.5,
-                "z": 0.4
-            },
-            "width": 22,
-            "height": 0.1,
-            "depth": 14,
-            "color": "#303030"
-        },
-        {
-            "id": "ST3",
-            "type": "wall",
-            "position": {
-                "x": 0,
-                "y": 5.5,
-                "z": -7.4
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1,
-                "y": 1.4000000000000001,
-                "z": 4.4
-            },
-            "width": 20,
-            "height": 8,
-            "depth": 0.16,
-            "color": "#828282"
-        }
-    ],
-    "trusses": [
-        {
-            "id": "TR6",
-            "length": 10,
-            "section": 0.32,
-            "color": "#3d444f",
-            "centered": true,
-            "position": {
-                "x": -8.8,
-                "y": 5,
-                "z": -1.3
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 1.5707963267948963
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            }
-        },
-        {
-            "id": "TR7",
-            "length": 10,
-            "section": 0.32,
-            "color": "#3d444f",
-            "centered": true,
-            "position": {
-                "x": 8.9,
-                "y": 5,
-                "z": -1.3
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": -1.5707963267948963
-            },
-            "scale": {
-                "x": 1,
-                "y": 1,
-                "z": 1
-            }
-        },
-        {
-            "id": "TR8",
-            "length": 10,
-            "section": 0.32,
-            "color": "#3d444f",
-            "centered": true,
-            "position": {
-                "x": 0,
-                "y": 9.8,
-                "z": -1.3
-            },
-            "rotation": {
-                "x": 0,
-                "y": 0,
-                "z": 0
-            },
-            "scale": {
-                "x": 1.8,
-                "y": 1,
-                "z": 1
-            }
-        }
-    ]
+    "stageObjects": [],
+    "trusses": []
 }

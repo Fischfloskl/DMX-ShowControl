@@ -165,8 +165,8 @@ Scenes
 
 <button
 class="show-button"
-id="scene-{{scene.id}}"
-onclick="applyScene({{scene.id}}, this)">
+id="scene-{{loop.index}}"
+onclick="applyScene({{scene.name|tojson|forceescape}}, this)">
 
 {{scene.name}}
 
@@ -188,8 +188,8 @@ Fades
 
 <button
 class="show-button fade"
-id="fade-{{fade.id}}"
-onclick="playFade({{fade.id}}, this)">
+id="fade-{{loop.index}}"
+onclick="playFade({{fade.name|tojson|forceescape}}, this)">
 
 {{fade.name}}
 
@@ -211,8 +211,8 @@ Sequences
 
 <button
 class="show-button fade"
-id="seq-{{sequence.id}}"
-onclick="playSeq({{sequence.id}}, this)">
+id="seq-{{loop.index}}"
+onclick="playSeq({{sequence.name|tojson|forceescape}}, this)">
 
 {{sequence.name}}
 
@@ -252,7 +252,7 @@ Active
 </span>
 
 <button
-onclick="execute_trigger({{ trigger.id }})"
+onclick="execute_trigger({{ trigger.name|tojson|forceescape }})"
 class="btn-success" style="margin-left: 10px;"
 >
 Start
@@ -307,51 +307,56 @@ function activate(button){
 
 
 
-function applyScene(id, button){
-
-
-    fetch(
-        "/scenes/apply?id="+id
-    );
-
-
-    activate(button);
-
+async function applyScene(id, button){
+    if (button) button.disabled = true;
+    try {
+        const response = await fetch(
+            "/scenes/apply?id=" + encodeURIComponent(id),
+            { headers: { "Accept": "application/json" } }
+        );
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || `Scene request failed (${response.status}).`);
+        }
+        activate(button);
+    } catch (error) {
+        alert(`Scene could not be applied: ${error.message}`);
+    } finally {
+        if (button) button.disabled = false;
+    }
 }
 
 
+
+async function runShowAction(path, button){
+    if (button) button.disabled = true;
+    try {
+        const response = await fetch(path, { headers: { "Accept": "application/json" } });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || `Show action failed (${response.status}).`);
+        }
+        activate(button);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
 
 function playFade(id, button){
-
-
-    fetch(
-        "/fades/start?id="+id
-    );
-
-
-    activate(button);
-
+    return runShowAction("/fades/start?id=" + encodeURIComponent(id), button);
 }
 
-
-
 function playSeq(id, button){
-
-
-    fetch(
-        "/sequences/start?id="+id
-    );
-
-
-    activate(button);
-
+    return runShowAction("/sequences/start?id=" + encodeURIComponent(id), button);
 }
 
 function execute_trigger(id){
 
 
     fetch(
-        "/triggers/execute?id="+id
+        "/triggers/execute?id="+encodeURIComponent(id)
     );
 }
 

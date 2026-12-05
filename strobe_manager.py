@@ -3,6 +3,8 @@ import os
 import copy
 import threading
 import time
+from name_helper import duplicate_name
+from project_manager import project_manager
 
 
 STROBE_LIST_FILE = "data/strobes.json"
@@ -30,6 +32,7 @@ class StrobeManager:
         self.fade_engine = fade_engine
         self.dmx_manager = dmx_manager
         self.show_controller = None
+        self.file = str(project_manager.data_path("strobes.json"))
         self.strobes = []
 
         # Laufender Strobe
@@ -38,6 +41,10 @@ class StrobeManager:
         self.current_strobe = None
         self._cancel_event = None
 
+        self.load()
+
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "strobes.json")
         self.load()
 
 
@@ -50,16 +57,16 @@ class StrobeManager:
         try:
 
             os.makedirs(
-                os.path.dirname(STROBE_LIST_FILE),
+                os.path.dirname(self.file),
                 exist_ok=True
             )
 
             if not os.path.exists(
-                STROBE_LIST_FILE
+                self.file
             ):
 
                 print(
-                    "Strobe-Datei nicht gefunden. "
+                    "Strobe file not found. "
                     "Erstelle neue Datei."
                 )
 
@@ -71,7 +78,7 @@ class StrobeManager:
 
 
             with open(
-                STROBE_LIST_FILE,
+                self.file,
                 "r",
                 encoding="utf-8"
             ) as f:
@@ -106,7 +113,7 @@ class StrobeManager:
             ):
 
                 raise ValueError(
-                    "Ungültiges Strobe-Dateiformat."
+                    "Invalid strobe file format."
                 )
 
 
@@ -115,7 +122,7 @@ class StrobeManager:
             ) != "strobes":
 
                 raise ValueError(
-                    "Ungültiger Dateityp."
+                    "Invalid file type."
                 )
 
 
@@ -131,14 +138,14 @@ class StrobeManager:
             ):
 
                 raise ValueError(
-                    "Strobe-Daten müssen eine Liste sein."
+                    "Strobe data must be a list."
                 )
 
 
         except Exception as e:
 
             print(
-                "Fehler beim Laden der Strobes:",
+                "Error loading strobes:",
                 e
             )
 
@@ -157,10 +164,7 @@ class StrobeManager:
 
     def save(self):
 
-        os.makedirs(
-            os.path.dirname(STROBE_LIST_FILE),
-            exist_ok=True
-        )
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
 
         content = {
             "type": "strobes",
@@ -169,7 +173,7 @@ class StrobeManager:
         }
 
         with open(
-            STROBE_LIST_FILE,
+            self.file,
             "w",
             encoding="utf-8"
         ) as f:
@@ -196,28 +200,10 @@ class StrobeManager:
         return None
 
     def get_id(self, strobe_id):
-
-        try:
-            strobe_id = int(strobe_id)
-        except (TypeError, ValueError):
-            return None
-
-        for strobe in self.strobes:
-
-            if strobe.get("id") == strobe_id:
-                return strobe
-
-        return None
+        return self.get(strobe_id)
 
     def get_next_id(self):
-
-        if not self.strobes:
-            return 1
-
-        return max(
-            int(strobe.get("id", 0))
-            for strobe in self.strobes
-        ) + 1
+        return None
 
 
     # -----------------------------------------
@@ -225,12 +211,8 @@ class StrobeManager:
     # -----------------------------------------
 
     def add(self, strobe):
-
-        if "id" not in strobe:
-
-            strobe["id"] = (
-                self.get_next_id()
-            )
+        strobe["name"] = self.validate_name(strobe.get("name"))
+        strobe.pop("id", None)
 
         self.strobes.append(
             strobe
@@ -284,17 +266,14 @@ class StrobeManager:
             strobe
         )
 
-        new_strobe["id"] = (
-            self.get_next_id()
-        )
+        new_strobe.pop("id", None)
 
-        new_strobe["name"] = (
-            strobe.get(
-                "name",
-                "Strobe"
-            )
-            + " Kopie"
+        new_strobe["name"] = duplicate_name(
+            strobe.get("name", "Strobe"),
+            [item.get("name", "") for item in self.strobes],
         )
+        new_strobe["name"] = self.validate_name(new_strobe["name"])
+        new_strobe.pop("id", None)
 
         self.strobes.append(
             new_strobe
@@ -465,19 +444,17 @@ class StrobeManager:
 
 
         # ---------------------------------
-        # Szene
+        # Scene
         # ---------------------------------
 
         if state_type == "scene":
 
-            scene = self.scene_manager.get_id(
-                int(state_id)
-            )
+            scene = self.scene_manager.get_id(state_id)
 
             if not scene:
 
                 print(
-                    "Strobe: Szene nicht gefunden:",
+                    "Strobe: scene not found:",
                     state_id
                 )
 
@@ -485,7 +462,7 @@ class StrobeManager:
 
 
             print(
-                "Strobe Szene:",
+                "Strobe scene:",
                 scene.get("name")
             )
 
@@ -500,14 +477,12 @@ class StrobeManager:
 
         elif state_type == "fade":
 
-            fade = self.fade_manager.get_id(
-                int(state_id)
-            )
+            fade = self.fade_manager.get_id(state_id)
 
             if not fade:
 
                 print(
-                    "Strobe: Fade nicht gefunden:",
+                    "Strobe: fade not found:",
                     state_id
                 )
 
@@ -540,7 +515,7 @@ class StrobeManager:
 
         if not strobe_id:
             print(
-                "Keine ID übergeben --> Strobes-change-mode"
+                "No ID provided --> Strobes-change-mode"
             )
             return False
 
@@ -562,6 +537,18 @@ class StrobeManager:
         self.save()
 
         return True
+
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Strobe name is required.")
+        if any(
+            str(strobe.get("name", "")).casefold() == name.casefold()
+            and str(strobe.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for strobe in self.strobes
+        ):
+            raise ValueError(f'A strobe named "{name}" already exists.')
+        return name
 
     def _wait(self, duration, cancel_event):
         end = time.perf_counter() + duration

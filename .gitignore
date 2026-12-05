@@ -1,4 +1,6 @@
 build/
+projects/
+.active_project.json
 .vscode/
 OLD For esp32 c6/
 *old

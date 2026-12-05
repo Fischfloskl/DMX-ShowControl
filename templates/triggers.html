@@ -233,7 +233,7 @@ Stop everything
 class="btn-primary"
 style="background:#292929;"
 
-onclick="window.location.href='/triggers/edit?id={{ trigger.id }}'">
+onclick="window.location.href='/triggers/edit?id={{ trigger.name|urlencode }}'">
 
 Edit
 
@@ -241,7 +241,7 @@ Edit
 
 
 <button
-    onclick="window.location.href='/triggers/duplicate?id={{ trigger.id }}'"
+    onclick="window.location.href='/triggers/duplicate?id={{ trigger.name|urlencode }}'"
     class="btn-secondary"
     style="background:#292929;">
     Duplicate
@@ -251,7 +251,7 @@ Edit
 
 class="btn-danger"
 
-onclick="deleteTrigger({{ trigger.id }})">
+onclick="deleteTrigger({{ trigger.name|tojson|forceescape }})">
 
 Delete
 
@@ -260,7 +260,7 @@ Delete
 
 class="btn-success"
 
-onclick="execute_trigger({{ trigger.id }})">
+onclick="execute_trigger({{ trigger.name|tojson|forceescape }})">
 
 Start
 
@@ -295,7 +295,7 @@ function execute_trigger(id){
 
 
     fetch(
-        "/triggers/execute?id="+id
+        "/triggers/execute?id="+encodeURIComponent(id)
     );
 }
 function deleteTrigger(id){
@@ -307,7 +307,7 @@ function deleteTrigger(id){
 
 
         window.location.href =
-        "/triggers/delete?id=" + id;
+        "/triggers/delete?id=" + encodeURIComponent(id);
 
 
     }

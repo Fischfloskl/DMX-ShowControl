@@ -152,7 +152,7 @@ class ExternalApplicationManager:
         if alive:
 
             print(
-                "Anwendung läuft bereits:",
+                "Application is already running:",
                 alive
             )
 
@@ -195,7 +195,7 @@ class ExternalApplicationManager:
         except Exception as e:
 
             print(
-                "Fehler beim Starten:",
+                "Error starting application:",
                 repr(e)
             )
 
@@ -386,7 +386,7 @@ class ExternalApplicationManager:
                         ]:
 
                             print(
-                                "Zusätzliche Instanz gefunden:",
+                                "Additional instance found:",
                                 process.pid
                             )
 
@@ -407,8 +407,8 @@ class ExternalApplicationManager:
         if not processes:
 
             print(
-                "Keine der gestarteten "
-                "Prozessinstanzen läuft noch."
+                "None of the started process instances "
+                "are still running."
             )
 
             return False

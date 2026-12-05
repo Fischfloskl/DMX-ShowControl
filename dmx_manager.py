@@ -50,7 +50,7 @@ class DMXManager:
 
         for device_id, channels in scene["devices"].items():
 
-            device = devices.get_id(int(device_id))
+            device = devices.get_id(device_id)
 
             if not device:
                 continue
@@ -119,7 +119,7 @@ class DMXManager:
         }
 
         for device_id, channels in scene["devices"].items():
-            device = devices.get_id(int(device_id))
+            device = devices.get_id(device_id)
 
             if not device:
                 continue

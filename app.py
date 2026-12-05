@@ -1,3 +1,5 @@
+from project_manager import project_manager
+
 from flask import Flask, render_template, jsonify, request, redirect, make_response, send_file
 from extensions import socketio, emit
 from strobe_manager import StrobeManager
@@ -23,6 +25,7 @@ from music_beat_engine import MusicBeatEngine
 from music_show_engine import MusicShowEngine
 from audio_sequence_manager import AudioSequenceManager
 from midi_manager import MidiManager
+from reference_utils import migrate_identifiers, rewrite_data_files
 
 import re
 import os
@@ -34,6 +37,7 @@ import time
 import shutil
 from pathlib import Path
 from io import BytesIO
+from urllib.parse import quote
 from werkzeug.datastructures import FileStorage
 from datetime import datetime
 import mido
@@ -148,7 +152,7 @@ strobe_manager.set_controller(
 )
 
 # ----------------------------
-# Weitere Manager
+# Additional managers
 # ----------------------------
 
 reference_checker = ReferenceChecker(
@@ -202,10 +206,59 @@ midi_manager = MidiManager(
     on_message=trigger_engine.handle_midi_message
 )
 
-# Gespeicherten MIDI-Port beim Start öffnen
+# Open the saved MIDI port on startup
 midi_manager.connect(
     settings.midi_input_port or ""
 )
+
+# Convert the stored ID based relationships once, using the legacy IDs while
+# all original manager data is still loaded.
+migrate_identifiers([
+    ("devices", devices, "devices"),
+    ("scenes", scene_manager, "scenes"),
+    ("fades", fade_manager, "fades"),
+    ("strobes", strobe_manager, "strobes"),
+    ("sequences", sequence_manager, "sequences"),
+    ("triggers", trigger_manager, "triggers"),
+], audio_sequence_manager=audio_sequence_manager,
+   data_directory=str(project_manager.data_directory))
+
+
+def synchronize_named_references(kind, old_name, new_name=None, deleting=False):
+    """Update stored references and reload managers after a rename/delete."""
+    show_controller.stop_all(reset_dmx=False)
+    stop_audio_sequence()
+    rewrite_data_files(
+        str(project_manager.data_directory),
+        kind,
+        old_name,
+        new_name=new_name,
+        deleting=deleting,
+    )
+    for manager in (
+        devices,
+        scene_manager,
+        fade_manager,
+        strobe_manager,
+        sequence_manager,
+        trigger_manager,
+    ):
+        manager.load()
+    music_show_engine.load()
+
+
+def next_unique_display_name(base_name, records):
+    existing = {
+        str(record.get("name", "")).casefold()
+        for record in records
+        if isinstance(record, dict)
+    }
+    candidate = base_name
+    suffix = 2
+    while candidate.casefold() in existing:
+        candidate = f"{base_name} {suffix}"
+        suffix += 1
+    return candidate
 
 
 PYTHON_TO_JS_KEYS = {
@@ -248,7 +301,7 @@ PYTHON_TO_JS_KEYS = {
 # ----------------------------
 trigger_engine.start()
 
-watcher = DataWatcher("data")
+watcher = DataWatcher(str(project_manager.data_directory))
 watcher.start()
 
 
@@ -256,7 +309,42 @@ watcher.start()
 # PROJEKTDATEI - temporär
 # ============================================================
 
-PROJECT_FILE = "data/3d-data.json"
+PROJECT_FILE = str(project_manager.data_path("3d-data.json"))
+
+
+def activate_project(project_id):
+    """Stop project workers, switch storage, then reload every data manager."""
+    global watcher, PROJECT_FILE
+
+    manifest = project_manager._read_manifest(str(project_id))
+    if manifest["id"] == project_manager.active_id:
+        return manifest
+
+    music_show_engine.stop()
+    show_controller.stop_all(reset_dmx=False)
+    show_controller.reset()
+    stop_audio_sequence()
+    watcher.stop()
+
+    manifest = project_manager.activate(manifest["id"])
+    data_directory = project_manager.data_directory
+
+    settings.set_project_directory(data_directory)
+    devices.set_project_directory(data_directory)
+    scene_manager.set_project_directory(data_directory)
+    fade_manager.set_project_directory(data_directory)
+    strobe_manager.set_project_directory(data_directory)
+    sequence_manager.set_project_directory(data_directory)
+    trigger_manager.set_project_directory(data_directory)
+    audio_sequence_manager.set_project_directory(data_directory)
+    music_show_engine.set_project_directory(data_directory)
+
+    PROJECT_FILE = str(project_manager.data_path("3d-data.json"))
+    watcher = DataWatcher(str(data_directory))
+    watcher.start()
+    trigger_engine.active_keys.clear()
+    trigger_engine.reset_timing()
+    return manifest
 
 
 # ============================================================
@@ -391,8 +479,73 @@ def inject_globals():
         "config": settings.settings,
         "mode": settings.get("mode"),
         "problems": reference_checker.check(),
-        "file_open_token": app.config.get("FILE_OPEN_TOKEN", "")
+        "file_open_token": app.config.get("FILE_OPEN_TOKEN", ""),
+        "projects": project_manager.list_projects(),
+        "active_project": project_manager.active_manifest,
+        "project_message": request.args.get("message", "")
     }
+
+
+@app.route("/projects")
+def projects_page():
+    return render_template(
+        "projects.html",
+        projects=project_manager.list_projects(),
+        active_project=project_manager.active_manifest,
+        project_message=request.args.get("message", ""),
+    )
+
+
+@app.post("/projects/create")
+def create_project():
+    name = request.form.get("name", "")
+    copy_active = request.form.get("copy_active") == "on"
+    try:
+        manifest = project_manager.create_project(name, copy_active=copy_active)
+        activate_project(manifest["id"])
+    except (OSError, ValueError) as error:
+        return render_template(
+            "projects.html",
+            projects=project_manager.list_projects(),
+            active_project=project_manager.active_manifest,
+            project_message=str(error),
+        ), 400
+    return redirect("/projects?message=Project%20saved%20and%20activated")
+
+
+@app.post("/projects/activate")
+def select_project():
+    project_id = request.form.get("project_id", "")
+    try:
+        manifest = activate_project(project_id)
+    except (OSError, ValueError) as error:
+        return redirect("/projects?message=" + quote(str(error)))
+    return redirect(
+        "/projects?message=" + quote(f'Project "{manifest["name"]}" loaded')
+    )
+
+
+@app.post("/projects/delete")
+def delete_project():
+    project_id = request.form.get("project_id", "")
+    try:
+        manifest = project_manager._read_manifest(project_id)
+        if manifest["id"] == project_manager.active_id:
+            alternatives = [
+                project for project in project_manager.list_projects()
+                if project["id"] != manifest["id"]
+            ]
+            if not alternatives:
+                raise ValueError("At least one project must remain.")
+            activate_project(alternatives[0]["id"])
+
+        project_manager.delete_project(manifest["id"])
+    except (OSError, ValueError) as error:
+        return redirect("/projects?message=" + quote(str(error)))
+
+    return redirect(
+        "/projects?message=" + quote(f'Project "{manifest["name"]}" deleted')
+    )
 
 
 def _authorized_file_open_request():
@@ -611,12 +764,10 @@ def add_scene():
     name = request.form["name"]
 
 
-    scene_manager.add(
-        {
-            "name": name,
-            "devices": {}
-        }
-    )
+    try:
+        scene_manager.add({"name": name, "devices": {}})
+    except ValueError as error:
+        return str(error), 400
 
 
     return redirect(
@@ -626,14 +777,24 @@ def add_scene():
 @app.route("/scenes/apply")
 def apply_scene():
 
-    scene = scene_manager.get_id(
-        int(request.args["id"])
-    )
+    scene = scene_manager.get_id(request.args.get("id", ""))
 
-    if scene:
-        dmx_manager.apply_scene(scene)
+    if not scene:
+        return jsonify(success=False, error="Scene not found."), 404
 
-    return "OK"
+    if not serial.connected:
+        return jsonify(success=False, error="DMX output is not connected."), 503
+
+    # Match trigger execution: stop any running playback so its next DMX frame
+    # cannot immediately overwrite the scene selected from the show page.
+    show_controller.stop_all(reset_dmx=False)
+    show_controller.reset()
+    result = dmx_manager.apply_scene(scene)
+
+    if result is False:
+        return jsonify(success=False, error="DMX output is unavailable."), 503
+
+    return jsonify(success=True, scene=scene["name"])
 
 @app.route("/fades")
 def fades():
@@ -646,14 +807,17 @@ def fades():
 @app.route("/fades/delete")
 def delete_fade():
 
-    fade_id = int(
-        request.args.get("id")
-    )
+    fade_id = request.args.get("id", "")
 
     fade = fade_manager.get_id(
         fade_id
     )
 
+    if not fade:
+        return "Fade not found", 404
+
+    synchronize_named_references("fades", fade["name"], deleting=True)
+    fade = fade_manager.get(fade_id)
     if not fade:
         return "Fade not found", 404
 
@@ -673,7 +837,7 @@ def duplicate_fade():
 
     fade_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     fade = fade_manager.duplicate(
@@ -690,37 +854,16 @@ def duplicate_fade():
 @app.route("/fades/add")
 def add_fade():
 
-    fade = {
-
-        "id": fade_manager.next_id(),
-
-        "name": "",
-
-        "duration": 1000,
-
-        "mode":"merge",
-
-        "devices": []
-
-    }
-
-
-    fade_manager.fades.append(fade)
-
-    fade_manager.save()
-
-
-    return redirect(
-        f"/fades/edit?id={fade['id']}"
+    fade = fade_manager.add(
+        next_unique_display_name("New Fade", fade_manager.fades)
     )
+    return redirect(f"/fades/edit?id={fade['name']}")
 
 
 
 @app.route("/fades/edit")
 def edit_fade():
-    fade = fade_manager.get_id(
-        int(request.args["id"])
-    )
+    fade = fade_manager.get_id(request.args.get("id", ""))
 
     if not fade:
         return "Fade not found", 404
@@ -737,13 +880,9 @@ def edit_fade():
 def add_device_to_fade():
 
 
-    fade_id = int(
-        request.form["fade_id"]
-    )
+    fade_id = request.form["fade_id"]
 
-    device_id = int(
-        request.form["device_id"]
-    )
+    device_id = request.form["device_id"]
 
 
     fade = fade_manager.get_id(
@@ -785,13 +924,9 @@ def add_device_to_fade():
 @app.route("/fades/device")
 def edit_fade_device():
 
-    fade_id = int(
-        request.args["fade"]
-    )
+    fade_id = request.args.get("fade", "")
 
-    device_id = int(
-        request.args["device"]
-    )
+    device_id = request.args.get("device", "")
 
 
     fade = fade_manager.get_id(
@@ -857,8 +992,8 @@ def edit_fade_device():
 
 @app.route("/fades/device/save", methods=["POST"])
 def save_fade_device():
-    fade_id = int(request.form["fade_id"])
-    device_id = int(request.form["device_id"])
+    fade_id = request.form["fade_id"]
+    device_id = request.form["device_id"]
 
     fade = fade_manager.get_id(fade_id)
     device = devices.get_id(device_id)
@@ -954,21 +1089,22 @@ def save_fade_device():
 @app.route("/fades/start")
 def start_fade():
 
-    fade = fade_manager.get_id(
-        int(request.args["id"])
-    )
+    fade = fade_manager.get_id(request.args.get("id", ""))
 
     if not fade:
         return "Fade not found", 404
 
-    fade_engine.play(fade)
+    show_controller.stop_all(reset_dmx=False)
+    show_controller.reset()
+    if not fade_engine.play(fade):
+        return jsonify(success=False, error="A fade could not be started."), 409
 
-    return "OK"
+    return jsonify(success=True, fade=fade["name"])
 
 
 @app.route("/fades/save", methods=["POST"])
 def save_fade():
-    fade_id = int(request.form["id"])
+    fade_id = request.form["id"]
     fade = fade_manager.get_id(fade_id)
 
     if not fade:
@@ -1001,6 +1137,11 @@ def save_fade():
     elif unit != "ms":
         return "Invalid duration unit", 400
 
+    try:
+        name = fade_manager.validate_name(name, exclude_name=fade.get("name"))
+    except ValueError as error:
+        return str(error), 400
+    old_name = fade.get("name", "")
     fade["name"] = name
     fade["duration_unit"] = unit
     fade["duration"] = duration
@@ -1008,8 +1149,8 @@ def save_fade():
 
     if fade_type == "scenes":
         try:
-            start_scene_id = int(request.form["start_scene"])
-            end_scene_id = int(request.form["end_scene"])
+            start_scene_id = request.form["start_scene"]
+            end_scene_id = request.form["end_scene"]
         except (KeyError, TypeError, ValueError):
             return "Please select both scenes", 400
 
@@ -1019,8 +1160,8 @@ def save_fade():
         if not start_scene or not end_scene:
             return "Selected scene not found", 400
 
-        fade["start_scene"] = start_scene_id
-        fade["end_scene"] = end_scene_id
+        fade["start_scene"] = start_scene["name"]
+        fade["end_scene"] = end_scene["name"]
 
     else:
         # Keep existing custom-channel configuration.
@@ -1035,6 +1176,8 @@ def save_fade():
     fade["mode"] = mode
 
     fade_manager.save()
+    if old_name != name:
+        synchronize_named_references("fades", old_name, name)
 
     #return redirect(f"/fades/edit?id={fade_id}")
     return redirect(f"/fades")
@@ -1056,8 +1199,8 @@ def dmx_clear():
 @app.route("/dmx/apply_device", methods=["POST"])
 def dmx_apply_device():
 
-    scene_id = int(request.json["scene_id"])
-    device_id = int(request.json["device_id"])
+    scene_id = request.json["scene_id"]
+    device_id = request.json["device_id"]
 
     scene = scene_manager.get_id(scene_id)
 
@@ -1103,9 +1246,7 @@ def dmx_apply_device_live():
     channels = data["channels"]
 
 
-    device = devices.get_id(
-        int(device_id)
-    )
+    device = devices.get_id(device_id)
 
 
     if not device:
@@ -1142,9 +1283,7 @@ def dmx_apply_device_live():
 @app.route("/scenes/edit")
 def edit_scene():
 
-    scene_id = int(
-        request.args.get("id")
-    )
+    scene_id = request.args.get("id", "")
 
 
     scene = scene_manager.get_id(
@@ -1169,7 +1308,7 @@ def duplicate_scene():
 
     scene_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     scene = scene_manager.duplicate(
@@ -1191,8 +1330,8 @@ def duplicate_scene():
 @app.route("/scenes/device/add")
 def add_device_to_scene():
 
-    scene_id = int(request.args.get("scene"))
-    device_id = int(request.args.get("device"))
+    scene_id = request.args.get("scene", "")
+    device_id = request.args.get("device", "")
 
 
     scene = scene_manager.get_id(scene_id)
@@ -1231,13 +1370,9 @@ def add_device_to_scene():
 def remove_device_from_scene():
 
 
-    scene_id = int(
-        request.args.get("scene")
-    )
+    scene_id = request.args.get("scene", "")
 
-    device_id = int(
-        request.args.get("device")
-    )
+    device_id = request.args.get("device", "")
 
 
     scene = scene_manager.get_id(
@@ -1274,13 +1409,9 @@ def remove_device_from_scene():
 @app.route("/scenes/device")
 def edit_scene_device():
 
-    scene_id = int(
-        request.args.get("scene")
-    )
+    scene_id = request.args.get("scene", "")
 
-    device_id = int(
-        request.args.get("device")
-    )
+    device_id = request.args.get("device", "")
 
 
     scene = scene_manager.get_id(scene_id)
@@ -1332,13 +1463,9 @@ def edit_scene_device():
 def save_scene_device():
 
 
-    scene_id = int(
-        request.form["scene_id"]
-    )
+    scene_id = request.form["scene_id"]
 
-    device_id = int(
-        request.form["device_id"]
-    )
+    device_id = request.form["device_id"]
 
 
     scene = scene_manager.get_id(scene_id)
@@ -1403,9 +1530,7 @@ def save_scene_device():
 def save_scene():
 
 
-    scene_id = int(
-        request.form["id"]
-    )
+    scene_id = request.form["id"]
 
 
     scene = scene_manager.get_id(
@@ -1419,10 +1544,17 @@ def save_scene():
 
 
 
-    scene["name"] = request.form["name"]
-
-
+    old_name = scene.get("name", "")
+    try:
+        new_name = scene_manager.validate_name(
+            request.form["name"], exclude_name=old_name
+        )
+    except ValueError as error:
+        return str(error), 400
+    scene["name"] = new_name
     scene_manager.save()
+    if old_name != new_name:
+        synchronize_named_references("scenes", old_name, new_name)
 
 
 
@@ -1439,21 +1571,14 @@ def save_scene():
 
 @app.route("/scenes/delete")
 def delete_scene():
+    scene_name = request.args.get("id", "").strip()
+    scene = scene_manager.get(scene_name)
+    if not scene:
+        return "Scene not found", 404
 
-
-    scene_id = int(
-        request.args.get("id")
-    )
-
-
-    scene_manager.delete(
-        scene_id
-    )
-
-
-    return redirect(
-        "/scenes"
-    )
+    synchronize_named_references("scenes", scene["name"], deleting=True)
+    scene_manager.delete(scene["name"])
+    return redirect("/scenes")
 
 
 # --------------------------------
@@ -1480,7 +1605,6 @@ def trigger_editor():
 def add_trigger_page():
 
     trigger = {
-        "id": 0,
         "name": "",
         "enabled": True,
         "type": "keyboard",
@@ -1504,9 +1628,7 @@ def add_trigger_page():
 def edit_trigger():
 
 
-    trigger_id = int(
-        request.args.get("id")
-    )
+    trigger_id = request.args.get("id", "")
 
 
     trigger = trigger_manager.get_id(
@@ -1540,12 +1662,7 @@ def edit_trigger():
 @app.route("/triggers/save", methods=["POST"])
 def save_trigger():
 
-    trigger_id = int(
-        request.form.get(
-            "id",
-            0
-        )
-    )
+    trigger_id = request.form.get("id", "")
 
 
     trigger = trigger_manager.get_id(
@@ -1558,8 +1675,6 @@ def save_trigger():
 
         trigger = {
 
-            "id": trigger_manager.get_next_id(),
-
             "actions": []
 
         }
@@ -1569,7 +1684,13 @@ def save_trigger():
         )
 
 
-    trigger["name"] = request.form["name"]
+    old_name = trigger.get("name", "")
+    try:
+        trigger["name"] = trigger_manager.validate_name(
+            request.form["name"], exclude_name=old_name
+        )
+    except ValueError as error:
+        return str(error), 400
 
     trigger["enabled"] = (
         "enabled" in request.form
@@ -1675,6 +1796,7 @@ def save_trigger():
 
 
     trigger_manager.save()
+    trigger.pop("id", None)
 
 
     return redirect(
@@ -1686,7 +1808,7 @@ def duplicate_trigger():
 
     trigger_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     trigger = trigger_manager.duplicate(
@@ -1704,14 +1826,12 @@ def duplicate_trigger():
 def delete_trigger():
 
 
-    trigger_id = int(
-        request.args.get("id")
-    )
+    trigger_id = request.args.get("id", "")
 
 
-    trigger_manager.delete(
-        trigger_id
-    )
+    trigger = trigger_manager.get_id(trigger_id)
+    if trigger:
+        trigger_manager.delete(trigger["name"])
 
 
     return redirect(
@@ -1723,7 +1843,7 @@ def execute_trigger():
 
     trigger_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     trigger = trigger_manager.get_id(
@@ -1753,7 +1873,7 @@ def duplicate_device():
 
     device_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     device = devices.duplicate(
@@ -1773,7 +1893,6 @@ def add_device():
     channel_count = int(request.form["channels"])
 
     device = {
-        "id": len(devices.devices) + 1,
         "name": request.form["name"],
         "start_channel": int(request.form["address"]),
         "channels": channel_count,
@@ -1788,21 +1907,21 @@ def add_device():
         ]
     }
 
-    devices.add(device)
+    try:
+        devices.add(device)
+    except ValueError as error:
+        return str(error), 400
 
     return redirect("/devices")
 
 @app.route("/devices/delete")
 def delete_device():
 
-    device_id = int(
-        request.args.get("id")
-    )
-
-    print("Lösche device:", device_id)
-    devices.delete(
-        device_id
-    )
+    device_name = request.args.get("id", "")
+    device = devices.get_id(device_name)
+    if device:
+        synchronize_named_references("devices", device["name"], deleting=True)
+        devices.delete(device["name"])
 
 
     return redirect(
@@ -1812,16 +1931,8 @@ def delete_device():
 @app.route("/devices/edit")
 def edit_device():
 
-    device_id = int(request.args.get("id"))
-
-    device = None
-
-    for d in devices.devices:
-
-        if d["id"] == device_id:
-
-            device = d
-            break
+    device_name = request.args.get("id", "")
+    device = devices.get_id(device_name)
 
 
     if device is None:
@@ -1837,7 +1948,7 @@ def edit_device():
 
 @app.route("/devices/edit/save", methods=["POST"])
 def save_device():
-    device_id = int(request.form["id"])
+    device_name = request.form["id"]
 
     valid_functions = {
         "Fader",
@@ -1876,7 +1987,7 @@ def save_device():
                 return f"Invalid {axis} angle: {value}", 400
 
     for d in devices.devices:
-        if int(d["id"]) != device_id:
+        if d.get("name") != device_name:
             continue
 
         try:
@@ -1894,7 +2005,13 @@ def save_device():
         if start_channel + new_channels - 1 > 512:
             return "The device exceeds the DMX universe boundary.", 400
 
-        d["name"] = request.form["name"].strip()
+        old_name = d.get("name", "")
+        try:
+            d["name"] = devices.validate_name(
+                request.form["name"], exclude_name=old_name
+            )
+        except ValueError as error:
+            return str(error), 400
         d["start_channel"] = start_channel
         d["channels"] = new_channels
         d["color"] = request.form["color"]
@@ -1945,6 +2062,8 @@ def save_device():
         return "Device not found.", 404
 
     devices.save()
+    if old_name != d["name"]:
+        synchronize_named_references("devices", old_name, d["name"])
     return redirect("/devices")
 
 
@@ -2030,9 +2149,9 @@ def reset_settings():
 
 @app.post("/settings/reset/all")
 def delete_all_data():
-    # The managers in this application store all runtime data relative to cwd.
-    application_root = Path.cwd().resolve()
-    data_path = application_root / "data"
+    # Reset only the selected project's data; other projects remain intact.
+    application_root = project_manager.active_directory
+    data_path = project_manager.data_directory
     is_junction = getattr(data_path, "is_junction", lambda: False)
     if data_path.is_symlink() or is_junction():
         return "Refusing to delete a redirected data directory.", 400
@@ -2130,7 +2249,7 @@ def delete_all_data():
 
 @app.get("/settings/download/backup")
 def download_all_data_backup():
-    application_root = Path.cwd().resolve()
+    application_root = project_manager.active_directory
     export_directory = application_root / "exports"
     is_junction = getattr(export_directory, "is_junction", lambda: False)
     if export_directory.is_symlink() or is_junction():
@@ -2645,7 +2764,7 @@ def save_midi_calibration():
             )
         }), 400
 
-    # Prüfen, ob die eingegebenen Namen zu den eingelernten
+    # Check whether the entered names match the learned
     # MIDI-Notennummern passen.
     if expected_lowest != lowest:
         return jsonify({
@@ -2665,7 +2784,7 @@ def save_midi_calibration():
             )
         }), 400
 
-    # Einstellungen speichern.
+    # Save settings.
     settings.set("midi_note_name_lowest", name_lowest)
     settings.set("midi_note_name_highest", name_highest)
     settings.set("midi_note_number_lowest", lowest)
@@ -2699,7 +2818,7 @@ def duplicate_sequence():
 
     sequence_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     sequence = sequence_manager.duplicate(
@@ -2716,9 +2835,7 @@ def duplicate_sequence():
 @app.route("/sequences/start")
 def start_sequence():
 
-    seq_id = int(
-        request.args.get("id")
-    )
+    seq_id = request.args.get("id", "")
 
 
     sequence = sequence_manager.get_id(
@@ -2726,29 +2843,20 @@ def start_sequence():
     )
 
 
-    if sequence:
+    if not sequence:
+        return jsonify(success=False, error="Sequence not found."), 404
 
-        sequence_manager.start(
-            sequence
-        )
+    show_controller.stop_all(reset_dmx=False)
+    show_controller.reset()
+    if not sequence_manager.start(sequence):
+        return jsonify(success=False, error="A sequence could not be started."), 409
 
-
-    return "OK"
+    return jsonify(success=True, sequence=sequence["name"])
 
 @app.route("/sequences/add")
 def add_sequence():
 
-    sequence = {
-
-        "id":
-        sequence_manager.get_next_id(),
-
-        "name":
-        "",
-
-        "steps":[]
-
-    }
+    sequence = {"name": "", "steps": []}
 
 
     return render_template(
@@ -2762,14 +2870,11 @@ def add_sequence():
 @app.route("/sequences/delete")
 def delete_sequence():
 
-    seq_id = int(
-        request.args.get("id")
-    )
-
-
-    sequence_manager.delete(
-        seq_id
-    )
+    seq_id = request.args.get("id", "")
+    sequence = sequence_manager.get_id(seq_id)
+    if sequence:
+        synchronize_named_references("sequences", sequence["name"], deleting=True)
+        sequence_manager.delete(sequence["name"])
 
 
     return redirect(
@@ -2779,9 +2884,7 @@ def delete_sequence():
 @app.route("/sequences/edit")
 def edit_sequence():
 
-    id = int(
-        request.args.get("id")
-    )
+    id = request.args.get("id", "")
 
 
     sequence = sequence_manager.get_id(id)
@@ -2802,9 +2905,7 @@ def edit_sequence():
 @app.route("/sequences/save", methods=["POST"])
 def save_sequence():
 
-    seq_id = int(
-        request.form["id"]
-    )
+    seq_id = request.form.get("id", "")
 
 
     sequence = sequence_manager.get_id(
@@ -2814,20 +2915,19 @@ def save_sequence():
 
     if not sequence:
 
-        sequence = {
+        sequence = {"steps": []}
+        sequence_manager.sequences.append(sequence)
 
-            "id":seq_id,
 
-            "steps":[]
-
-        }
-
-        sequence_manager.sequences.append(
-            sequence
+    old_name = sequence.get("name", "")
+    try:
+        sequence["name"] = sequence_manager.validate_name(
+            request.form["name"], exclude_name=old_name
         )
-
-
-    sequence["name"] = request.form["name"]
+    except ValueError as error:
+        if sequence in sequence_manager.sequences and not old_name:
+            sequence_manager.sequences.remove(sequence)
+        return str(error), 400
 
 
     actions = request.form.getlist(
@@ -2882,6 +2982,8 @@ def save_sequence():
 
 
     sequence_manager.save()
+    if old_name and old_name != sequence["name"]:
+        synchronize_named_references("sequences", old_name, sequence["name"])
 
 
     return redirect(
@@ -3102,30 +3204,22 @@ def strobes():
 
 @app.route("/strobes/add")
 def add_strobe():
-
-    strobe = {
-
-        "id": strobe_manager.get_next_id(),
-
-        "name": "",
-
+    existing = {item.get("name", "").casefold() for item in strobe_manager.strobes}
+    name = "New Strobe"
+    suffix = 2
+    while name.casefold() in existing:
+        name = f"New Strobe {suffix}"
+        suffix += 1
+    strobe = strobe_manager.add({
+        "name": name,
         "cycles": 10,
-
         "time": 10000,
-
         "mode": "timed",
-
         "time_a": 100,
-
         "time_b": 100,
-
-        "states": []
-    }
-
-    strobe_id = str(strobe_manager.get_next_id())
-
-    save_strobe()
-    return redirect("/strobes/edit?id=" + strobe_id)
+        "states": [],
+    })
+    return redirect(f"/strobes/edit?id={strobe['name']}")
     
     """return render_template(
         "strobe_edit.html",
@@ -3139,7 +3233,7 @@ def edit_strobe():
 
     strobe_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
 
@@ -3169,12 +3263,7 @@ def edit_strobe():
     methods=["POST"]
 )
 def save_strobe():
-    strobe_id = int(
-        request.form.get(
-            "id",
-            0
-        )
-    )
+    strobe_id = request.form.get("id", "")
 
 
     strobe = strobe_manager.get_id(
@@ -3190,11 +3279,8 @@ def save_strobe():
 
         strobe = {
 
-            "id":
-                strobe_manager.get_next_id(),
-
             "name":
-                "",
+                request.form.get("name", "New Strobe"),
 
             "cycles":
                 10,
@@ -3226,10 +3312,13 @@ def save_strobe():
     # Allgemein
     # --------------------------------
 
-    strobe["name"] = request.form.get(
-        "name",
-        ""
-    )
+    old_name = strobe.get("name", "")
+    try:
+        strobe["name"] = strobe_manager.validate_name(
+            request.form.get("name", ""), exclude_name=old_name
+        )
+    except ValueError as error:
+        return str(error), 400
 
 
     strobe["mode"] = request.form.get(
@@ -3309,7 +3398,7 @@ def save_strobe():
         states.append(
             {
                 "type": state_type,
-                "target": int(target)
+                "target": target
             }
         )
 
@@ -3318,6 +3407,9 @@ def save_strobe():
 
 
     strobe_manager.save()
+    strobe.pop("id", None)
+    if old_name and old_name != strobe["name"]:
+        synchronize_named_references("strobes", old_name, strobe["name"])
 
 
     return redirect(
@@ -3331,7 +3423,7 @@ def change_strobe_mode():
 
     strobe_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     mode = request.args.get(
@@ -3361,13 +3453,15 @@ def delete_strobe():
 
     strobe_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
 
-    if not strobe_manager.delete(
-        strobe_id
-    ):
+    strobe = strobe_manager.get_id(strobe_id)
+    if not strobe:
+        return "Strobe not found", 404
+    synchronize_named_references("strobes", strobe["name"], deleting=True)
+    if not strobe_manager.delete(strobe["name"]):
 
         return (
             "Strobe not found",
@@ -3385,7 +3479,7 @@ def duplicate_strobe():
 
     strobe_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
 
@@ -3412,7 +3506,7 @@ def start_strobe():
 
     strobe_id = request.args.get(
         "id",
-        type=int
+        type=str
     )
 
     strobe = strobe_manager.get_id(
@@ -3422,11 +3516,12 @@ def start_strobe():
     if not strobe:
         return "Strobe not found", 404
 
-    strobe_manager.start(
-        strobe
-    )
+    show_controller.stop_all(reset_dmx=False)
+    show_controller.reset()
+    if not strobe_manager.start(strobe):
+        return jsonify(success=False, error="Strobe could not be started."), 409
 
-    return "OK"
+    return jsonify(success=True, strobe=strobe["name"])
 
 
 @app.route("/strobes/stop")
@@ -3445,7 +3540,7 @@ def audio_devices():
             "devices": AudioAnalyzer.list_devices()
         })
     except Exception as exc:
-        app.logger.exception("Audio-Geräteliste konnte nicht geladen werden")
+        app.logger.exception("Could not load the audio device list")
         return jsonify({
             "error": str(exc)
         }), 500
@@ -3459,7 +3554,9 @@ def audio_status():
 def audio_sequences_stop():
     try:
         data = request.get_json(silent=True) or {}
-        return jsonify(stop_audio_sequence(data.get("sequence_id")))
+        return jsonify(stop_audio_sequence(
+            data.get("sequence_name", data.get("sequence_id"))
+        ))
     except Exception:
         app.logger.exception("Failed to stop audio sequence")
         return jsonify({
@@ -3475,7 +3572,7 @@ def audio_start():
 
     if device_index is None:
         return jsonify({
-            "error": "Bitte ein Audiogerät auswählen."
+            "error": "Please select an audio device."
         }), 400
 
     try:
@@ -3488,7 +3585,7 @@ def audio_start():
         }), 400
 
     except Exception as exc:
-        app.logger.exception("Audio-Capture konnte nicht gestartet werden")
+        app.logger.exception("Could not start audio capture")
         return jsonify({
             "error": str(exc)
         }), 500
@@ -3501,7 +3598,7 @@ def audio_stop():
         return jsonify(audio_analyzer.get_state())
 
     except Exception as exc:
-        app.logger.exception("Audio-Capture konnte nicht gestoppt werden")
+        app.logger.exception("Could not stop audio capture")
         return jsonify({
             "error": str(exc)
         }), 500
@@ -3528,10 +3625,10 @@ def music_config_save():
         show_config = data.get("show", {})
 
         if not isinstance(beat_config, dict):
-            raise ValueError("Ungültige Beat-Konfiguration.")
+            raise ValueError("Invalid beat configuration.")
 
         if not isinstance(show_config, dict):
-            raise ValueError("Ungültige Show-Konfiguration.")
+            raise ValueError("Invalid show configuration.")
 
         music_beat_engine.configure(beat_config)
         music_show_engine.set_config(show_config)
@@ -3546,7 +3643,7 @@ def music_config_save():
         return jsonify({"error": str(exc)}), 400
 
     except Exception as exc:
-        app.logger.exception("Music-Sync-Konfiguration konnte nicht gespeichert werden")
+        app.logger.exception("Could not save music sync configuration")
         return jsonify({"error": str(exc)}), 500
 
 
@@ -3563,7 +3660,7 @@ def music_status():
 def music_start():
     if not audio_analyzer.get_state().get("running"):
         return jsonify({
-            "error": "Bitte zuerst unter /audio die Audio-Erfassung starten."
+            "error": "Start audio capture on the /audio page first."
         }), 400
 
     try:
@@ -3594,7 +3691,7 @@ def music_start():
         music_show_engine.stop()
         music_beat_engine.stop()
 
-        app.logger.exception("Music-Sync konnte nicht gestartet werden")
+        app.logger.exception("Could not start music sync")
         return jsonify({"error": str(exc)}), 500
 
 
@@ -3627,7 +3724,7 @@ def audio_page():
 @app.get("/audio-sequences/edit")
 def audio_sequence_edit_page():
     mode = request.args.get("mode", "").strip().lower()
-    sequence_id = request.args.get("id", "").strip()
+    sequence_name = request.args.get("id", "").strip()
 
     if mode == "new":
         sequence = {
@@ -3663,11 +3760,11 @@ def audio_sequence_edit_page():
             strobes=strobe_manager.strobes
         )
 
-    if not sequence_id:
-        return "Audio sequence ID is required", 400
+    if not sequence_name:
+        return "Audio sequence name is required", 400
 
     try:
-        sequence = audio_sequence_manager.load_sequence(sequence_id)
+        sequence = audio_sequence_manager.load_sequence(sequence_name)
         settings = audio_sequence_manager.get_effective_settings(sequence)
 
         return render_template(
@@ -3689,7 +3786,7 @@ def audio_sequence_edit_page():
 
 # ============================================================
 # AUDIO SEQUENCE API
-# All sequence operations use stable sequence IDs.
+# Audio sequences are identified by their unique names.
 # ============================================================
 
 @app.get("/api/audio-sequences")
@@ -3723,14 +3820,19 @@ def audio_sequences_create():
 
         # create_sequence() returns the complete sequence dictionary.
         sequence = audio_sequence_manager.create_sequence(name, data)
-        sequence_id = sequence["id"]
+        sequence_name = sequence["name"]
 
         return jsonify({
             "success": True,
-            "sequence_id": sequence_id,
+            "sequence_name": sequence_name,
             "sequence": sequence
         }), 201
 
+    except ValueError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc)
+        }), 400
     except Exception as exc:
         app.logger.exception("Failed to create audio sequence")
         return jsonify({
@@ -3768,15 +3870,18 @@ def audio_sequences_update(sequence_id):
     try:
         data = request.get_json(silent=True) or {}
 
-        # The ID is fixed; only the sequence data/name can change.
+        old_name = audio_sequence_manager.load_sequence(sequence_id)["name"]
         data.pop("id", None)
         data.pop("sequence_id", None)
 
         audio_sequence_manager.save_sequence(sequence_id, data)
+        new_name = str(data.get("name", old_name)).strip()
+        if new_name != old_name:
+            synchronize_named_references("audio_sequences", old_name, new_name)
 
         return jsonify({
             "success": True,
-            "sequence": audio_sequence_manager.load_sequence(sequence_id),
+            "sequence": audio_sequence_manager.load_sequence(new_name),
         })
 
     except ValueError as exc:
@@ -3800,11 +3905,15 @@ def audio_sequences_update(sequence_id):
 @app.delete("/api/audio-sequences/<sequence_id>")
 def audio_sequences_delete(sequence_id):
     try:
+        sequence_name = audio_sequence_manager.load_sequence(sequence_id)["name"]
         audio_sequence_manager.delete_sequence(sequence_id)
+        synchronize_named_references(
+            "audio_sequences", sequence_name, deleting=True
+        )
 
         return jsonify({
             "success": True,
-            "sequence_id": sequence_id,
+            "sequence_name": sequence_name,
         })
 
     except ValueError as exc:
@@ -3831,15 +3940,15 @@ def audio_sequences_duplicate(sequence_id):
         data = request.get_json(silent=True) or {}
         new_name = data.get("name")
 
-        new_id = audio_sequence_manager.duplicate_sequence(
+        duplicate = audio_sequence_manager.duplicate_sequence(
             sequence_id,
             new_name=new_name,
         )
 
         return jsonify({
             "success": True,
-            "sequence_id": new_id,
-            "sequence": audio_sequence_manager.load_sequence(new_id),
+            "sequence_name": duplicate["name"],
+            "sequence": duplicate,
         }), 201
 
     except ValueError as exc:
@@ -3922,7 +4031,7 @@ def audio_sequences_active():
         "success": True,
         "state": {
             "running": state.get("running", False),
-            "active_sequence_id": active_id,
+            "active_sequence": active_id,
             "active_sequence_name": active_name,
             "error": state.get("error"),
         },
@@ -3944,9 +4053,9 @@ def start_audio_sequence(sequence_id):
     global active_audio_sequence
 
     with audio_sequence_lock:
-        # Load the sequence by its stable ID.
+        # Resolve the requested sequence by its name.
         sequence = audio_sequence_manager.load_sequence(sequence_id)
-        sequence_id = sequence["id"]
+        sequence_id = sequence["name"]
 
         audio_settings = audio_sequence_manager.get_effective_settings(
             sequence
@@ -3995,7 +4104,7 @@ def start_audio_sequence(sequence_id):
             "eq_weights": audio_settings["eq_weights"],
         })
 
-        # Store the stable ID, not the editable display name.
+        # Names are the persistent identity and are updated on rename.
         audio_sequence_manager.start(sequence_id)
         active_audio_sequence = sequence_id
 
@@ -4007,8 +4116,7 @@ def start_audio_sequence(sequence_id):
         return {
             "success": True,
             "active_sequence": active_audio_sequence,
-            "sequence_id": sequence_id,
-            "sequence_name": sequence["name"],
+            "sequence_name": sequence_id,
             "audio": audio_analyzer.get_state(),
             "beat": music_beat_engine.get_state(),
             "show": music_show_engine.get_state(),
@@ -4026,7 +4134,7 @@ def stop_audio_sequence(sequence_id=None):
             try:
                 requested_sequence = audio_sequence_manager.load_sequence(
                     sequence_id
-                )["id"]
+                )["name"]
             except (FileNotFoundError, ValueError):
                 requested_sequence = str(sequence_id).strip()
 
@@ -4060,35 +4168,6 @@ trigger_engine.set_audio_sequence_callbacks(
     start_callback=start_audio_sequence,
     stop_callback=stop_audio_sequence,
 )
-
-@app.post("/api/audio-sequences/<name>/start")
-def audio_sequence_start(name):
-    try:
-        result = start_audio_sequence(name)
-        return jsonify(result)
-
-    except FileNotFoundError as error:
-        return jsonify({
-            "success": False,
-            "error": str(error),
-        }), 404
-
-    except (ValueError, TypeError) as error:
-        return jsonify({
-            "success": False,
-            "error": str(error),
-        }), 400
-
-    except Exception as error:
-        app.logger.exception(
-            "Audio-Sequenz konnte nicht gestartet werden"
-        )
-        return jsonify({
-            "success": False,
-            "error": str(error),
-        }), 500
-
-
 
 @app.route("/timeline-test")
 def timeline_test():

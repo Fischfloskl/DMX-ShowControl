@@ -30,7 +30,7 @@ class SerialManager:
                 return True
 
         except Exception as e:
-            print("Arduino Connect Fehler:", e)
+            print("Arduino connection error:", e)
 
         self.connected = False
         self.ser = None

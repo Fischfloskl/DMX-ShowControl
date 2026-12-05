@@ -4,11 +4,10 @@ import os
 import threading
 import time
 from copy import deepcopy
+from project_manager import project_manager
 
 
 class MusicShowEngine:
-    CONFIG_FILE = "data/music_sync.json"
-
     def __init__(
         self,
         beat_engine,
@@ -26,6 +25,7 @@ class MusicShowEngine:
         self.sequence_manager = sequence_manager
         self.dmx_manager = dmx_manager
         self.strobe_manager = strobe_manager
+        self.config_file = str(project_manager.data_path("music_sync.json"))
         self._active_strobe_started_by_music_show = False
         self._active_sequence_started_by_music_show = False
 
@@ -57,19 +57,47 @@ class MusicShowEngine:
 
         self.load()
 
+    def set_project_directory(self, data_directory):
+        self._stop_locked()
+        self.config_file = str(data_directory / "music_sync.json")
+        with self._lock:
+            self._config = {
+                "enabled": False,
+                "every_beats": 1,
+                "actions": [],
+            }
+            self._active_strobe_started_by_music_show = False
+            self._active_sequence_started_by_music_show = False
+            self._active_strobe_started_by_sequence = False
+            self._active_sequence_config = None
+            self._active_sequence_name = None
+            self._state.update({
+                "running": False,
+                "mode": None,
+                "active_sequence": None,
+                "last_action": None,
+                "last_error": None,
+            })
+        self.load()
+
     # --------------------------------------------------------
     # Legacy configuration
     # --------------------------------------------------------
 
     def load(self):
-        os.makedirs("data", exist_ok=True)
+        os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
 
-        if not os.path.exists(self.CONFIG_FILE):
+        if not os.path.exists(self.config_file):
+            self._config = {
+                "enabled": False,
+                "every_beats": 1,
+                "actions": [],
+            }
             self.save()
             return
 
         try:
-            with open(self.CONFIG_FILE, "r", encoding="utf-8") as file:
+            with open(self.config_file, "r", encoding="utf-8") as file:
                 data = json.load(file)
 
             if not isinstance(data, dict):
@@ -131,17 +159,17 @@ class MusicShowEngine:
             print(f"Could not load Music Sync configuration: {exc}")
 
     def save(self):
-        os.makedirs("data", exist_ok=True)
+        os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
 
         with self._lock:
             data = deepcopy(self._config)
 
-        temp_file = self.CONFIG_FILE + ".tmp"
+        temp_file = self.config_file + ".tmp"
 
         with open(temp_file, "w", encoding="utf-8") as file:
             json.dump(data, file, indent=4, ensure_ascii=False)
 
-        os.replace(temp_file, self.CONFIG_FILE)
+        os.replace(temp_file, self.config_file)
 
     def get_config(self):
         with self._lock:
@@ -181,21 +209,14 @@ class MusicShowEngine:
             if not target:
                 raise ValueError(f"Action {index}: target is required.")
 
-            # Strobe targets must be valid numeric IDs.
+            # Strobe targets are persistent names.
             if action_type == "strobe":
-                try:
-                    strobe_id = int(target)
-                except (TypeError, ValueError):
+                strobe = self.strobe_manager.get_id(target)
+                if not strobe:
                     raise ValueError(
-                        f"Action {index}: strobe target must be an ID."
+                        f"Action {index}: strobe {target} was not found."
                     )
-
-                if not self.strobe_manager.get_id(strobe_id):
-                    raise ValueError(
-                        f"Action {index}: strobe {strobe_id} was not found."
-                    )
-
-                target = str(strobe_id)
+                target = strobe["name"]
 
             try:
                 phase = int(action.get("phase", 0))
@@ -543,18 +564,13 @@ class MusicShowEngine:
 
                 
         if action_type == "strobe":
-            try:
-                strobe_id = int(target)
-            except (TypeError, ValueError):
-                raise ValueError("Invalid strobe ID.")
-
-            strobe = self.strobe_manager.get_id(strobe_id)
+            strobe = self.strobe_manager.get_id(target)
 
             if strobe is None:
-                raise ValueError(f'Strobe "{strobe_id}" was not found.')
+                raise ValueError(f'Strobe "{target}" was not found.')
 
             if not self.strobe_manager.start(strobe):
-                raise RuntimeError(f'Could not start strobe "{strobe_id}".')
+                raise RuntimeError(f'Could not start strobe "{target}".')
 
             with self._lock:
                 self._active_strobe_started_by_music_show = True

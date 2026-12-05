@@ -59,7 +59,7 @@
                     number: index + 1,
                     name: channel?.name
                         ?? channel?.label
-                        ?? `Kanal ${index + 1}`
+                        ?? `Channel ${index + 1}`
                 };
             });
         }
@@ -87,12 +87,12 @@
         const channels = getChannelDefinitions(device);
 
         return {
-            id: String(device.id ?? device.device_id ?? index),
+            id: String(device.name ?? device.device_id ?? device.id ?? index),
             name: String(
                 device.name
                 ?? device.label
                 ?? device.model
-                ?? `Gerät ${index + 1}`
+                ?? `Fixture ${index + 1}`
             ),
             startChannel: Number(
                 device.start_channel
@@ -185,14 +185,14 @@
 
             setStatus(
                 blackoutEnabled
-                    ? "Live aktiv – Blackout ausgegeben"
-                    : "Live-Ausgabe aktiv",
+                    ? "Live output active – blackout sent"
+                    : "Live output is active",
                 "active"
             );
         } catch (error) {
             if (error.name !== "AbortError") {
-                console.error("Live-DMX-Ausgabe fehlgeschlagen:", error);
-                setStatus(`DMX-Ausgabe fehlgeschlagen: ${error.message}`, "error");
+                console.error("Live DMX output failed:", error);
+                setStatus(`DMX output failed: ${error.message}`, "error");
             }
         } finally {
             requestInProgress = false;
@@ -243,7 +243,7 @@
             const message = document.createElement("p");
             message.className = "lf-loading";
             message.textContent =
-                "Keine Geräte mit Kanälen gefunden. Bitte prüfe data/devices.json und das Geräteformat.";
+                "No fixtures with channels found. Check data/devices.json and the device format.";
             devicesElement.appendChild(message);
             return;
         }
@@ -261,7 +261,7 @@
 
             const addressLabel = document.createElement("label");
             addressLabel.className = "lf-address";
-            addressLabel.textContent = "Startkanal";
+            addressLabel.textContent = "Start channel";
 
             const addressInput = document.createElement("input");
             addressInput.type = "number";
@@ -269,7 +269,7 @@
             addressInput.max = "512";
             addressInput.step = "1";
             addressInput.value = String(device.startChannel);
-            addressInput.setAttribute("aria-label", `Startkanal für ${device.name}`);
+            addressInput.setAttribute("aria-label", `Start channel for ${device.name}`);
 
             addressInput.addEventListener("change", () => {
                 const nextAddress = Number(addressInput.value);
@@ -277,7 +277,7 @@
                 if (!validStartChannel(nextAddress, device.channels.length)) {
                     addressInput.value = String(device.startChannel);
                     setStatus(
-                        `Ungültiger Startkanal für ${device.name}. Das Gerät muss vollständig in DMX 1–512 liegen.`,
+                        `Invalid start channel for ${device.name}. The fixture must fit entirely within DMX channels 1–512.`,
                         "error"
                     );
                     return;
@@ -330,7 +330,7 @@
                 valueInput.value = String(device.values[channelIndex]);
                 valueInput.setAttribute(
                     "aria-label",
-                    `DMX-Wert ${channel.name}`
+                    `DMX value ${channel.name}`
                 );
 
                 function updateValue(rawValue) {
@@ -385,16 +385,16 @@
 
         liveButton.classList.toggle("is-active", enabled);
         liveButton.textContent = enabled
-            ? "Live deaktivieren"
-            : "Live aktivieren";
+            ? "Disable Live Output"
+            : "Enable Live Output";
 
         blackoutButton.disabled = !enabled;
         blackoutButton.textContent = blackoutEnabled
-            ? "Blackout aufheben"
+            ? "Clear Blackout"
             : "Blackout";
 
         if (enabled) {
-            setStatus("Live-Ausgabe wird aktiviert …");
+            setStatus("Enabling live output …");
 
             queueOutput(getOutputValues(blackoutEnabled));
         } else {
@@ -409,7 +409,7 @@
                 abortController.abort();
             }
 
-            setStatus("Live-Ausgabe deaktiviert");
+            setStatus("Live output is disabled");
         }
     }
 
@@ -420,13 +420,13 @@
         }
 
         if (!devices.length) {
-            setStatus("Keine geeigneten Geräte verfügbar.", "error");
+            setStatus("No compatible fixtures are available.", "error");
             return;
         }
 
         const accepted = true;
         /*const accepted = window.confirm(
-            "Live-DMX-Ausgabe aktivieren? Die aktuellen Faderwerte werden an die DMX-Ausgabe gesendet."
+            "Enable live DMX output? The current fader values will be sent to the DMX output."
         );*/
 
         if (accepted) {
@@ -442,15 +442,15 @@
         blackoutEnabled = !blackoutEnabled;
 
         blackoutButton.textContent = blackoutEnabled
-            ? "Blackout aufheben"
+            ? "Clear Blackout"
             : "Blackout";
 
         queueOutput(getOutputValues(blackoutEnabled));
 
         setStatus(
             blackoutEnabled
-                ? "Blackout wird ausgegeben – Faderwerte bleiben gespeichert"
-                : "Blackout aufgehoben – Faderwerte werden wieder ausgegeben",
+                ? "Blackout is active – fader values are saved"
+                : "Blackout cleared – fader values are being sent",
             "active"
         );
     });

@@ -256,6 +256,7 @@ DMX-ShowControl
             <b>⚠{{ problems|length }}</b>
         </a>
         {% endif %}
+        <p style="text-decoration: none;font-size: small;color: #868b9b;">{{ active_project.name }}</p>
     </div>
 
     <div class="desktop-menu" id="desktopMenu">
@@ -267,6 +268,7 @@ DMX-ShowControl
             </button>
             <div class="dropdown">
                 <a href="/">Dashboard</a>
+                <a href="/projects">Projects</a>
                 <div class="menu-separator"></div>
                 <a href="/settings">Settings</a>
             </div>
@@ -364,6 +366,7 @@ DMX-ShowControl
             <span class="problem-count">⚠ {{ problems|length }}</span>
         {% endif %}
     </a>
+    <a href="/projects">Projects</a>
 
     <a href="/triggers">Triggers</a>
     <a href="/sequences">Sequences</a>
@@ -408,7 +411,7 @@ socket.on(
     function(data){
 
         console.log(
-            "Daten geändert:",
+            "Data changed:",
             data.file
         );
 

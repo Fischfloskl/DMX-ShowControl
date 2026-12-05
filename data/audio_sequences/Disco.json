@@ -1,0 +1,101 @@
+{
+    "version": 2,
+    "name": "Disco",
+    "use_global_settings": false,
+    "overrides": {
+        "device_index": 53,
+        "eq_weights": [
+            180,
+            300,
+            200,
+            80,
+            50,
+            40,
+            25,
+            15
+        ],
+        "min_interval_ms": 50,
+        "sensitivity": 234,
+        "source": "combined"
+    },
+    "reaction": {
+        "enabled": true,
+        "movement_speed": 1,
+        "color_change": 1,
+        "intensity": 1,
+        "strobe_enabled": true
+    },
+    "every_beats": 10,
+    "actions": [
+        {
+            "id": 1,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 1 blue",
+            "phase": 0
+        },
+        {
+            "id": 2,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 2 Pop",
+            "phase": 1
+        },
+        {
+            "id": 3,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 3 Dance",
+            "phase": 2
+        },
+        {
+            "id": 4,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 4 Firestorm",
+            "phase": 3
+        },
+        {
+            "id": 5,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 5 Electro",
+            "phase": 4
+        },
+        {
+            "id": 6,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 6 toxic",
+            "phase": 5
+        },
+        {
+            "id": 7,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 7 golden",
+            "phase": 6
+        },
+        {
+            "id": 8,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 8 white explosion",
+            "phase": 7
+        },
+        {
+            "id": 9,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 9 rainbow",
+            "phase": 8
+        },
+        {
+            "id": 10,
+            "enabled": true,
+            "type": "scene",
+            "target": "Seq 10 darkmode",
+            "phase": 9
+        }
+    ]
+}

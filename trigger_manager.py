@@ -2,6 +2,7 @@ import json
 import os
 import copy
 from name_helper import duplicate_name
+from project_manager import project_manager
 
 
 TRIGGER_FILE = "data/triggers.json"
@@ -11,14 +12,21 @@ class TriggerManager:
 
     def __init__(self):
 
+        self.file = str(project_manager.data_path("triggers.json"))
         self.triggers = []
 
         self.load()
 
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "triggers.json")
+        # Do not save the previous project's triggers into a new empty project.
+        self.triggers = []
+        self.load()
+
     def load(self):
 
-        if not os.path.exists(TRIGGER_FILE):
-
+        if not os.path.exists(self.file):
+            self.triggers = []
             self.save()
             return
 
@@ -26,7 +34,7 @@ class TriggerManager:
         try:
 
             with open(
-                TRIGGER_FILE,
+                self.file,
                 "r",
                 encoding="utf-8"
             ) as f:
@@ -116,10 +124,7 @@ class TriggerManager:
 
     def save(self):
 
-        os.makedirs(
-            "data",
-            exist_ok=True
-        )
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
 
 
         content = {
@@ -134,7 +139,7 @@ class TriggerManager:
 
 
         with open(
-            TRIGGER_FILE,
+            self.file,
             "w",
             encoding="utf-8"
         ) as f:
@@ -148,9 +153,8 @@ class TriggerManager:
 
     
     def add(self, trigger):
-
-        if "id" not in trigger:
-            trigger["id"] = self.get_next_id()
+        trigger["name"] = self.validate_name(trigger.get("name"))
+        trigger.pop("id", None)
 
         if trigger.get("type", "keyboard") == "keyboard":
             if "keys" not in trigger:
@@ -238,26 +242,10 @@ class TriggerManager:
             )
 
     def get_id(self, trigger_id):
-
-        for trigger in self.triggers:
-
-            if trigger["id"] == trigger_id:
-
-                return trigger
-
-        return None
+        return self.get(trigger_id)
 
     def get_next_id(self):
-
-        if not self.triggers:
-
-            return 1
-
-
-        return max(
-            t["id"]
-            for t in self.triggers
-        ) + 1
+        return None
 
     def delete(self, trigger_id):
 
@@ -265,7 +253,7 @@ class TriggerManager:
 
             t for t in self.triggers
 
-            if t["id"] != trigger_id
+            if t.get("name") != str(trigger_id)
 
         ]
 
@@ -290,7 +278,7 @@ class TriggerManager:
 
         new_trigger = copy.deepcopy(trigger)
 
-        new_trigger["id"] = self.get_next_id()
+        new_trigger.pop("id", None)
 
         new_trigger["name"] = duplicate_name(
             trigger["name"],
@@ -302,6 +290,18 @@ class TriggerManager:
         self.save()
 
         return new_trigger
+
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Trigger name is required.")
+        if any(
+            str(trigger.get("name", "")).casefold() == name.casefold()
+            and str(trigger.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for trigger in self.triggers
+        ):
+            raise ValueError(f'A trigger named "{name}" already exists.')
+        return name
 
 
     def midi_note_name(self, note):

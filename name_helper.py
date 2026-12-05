@@ -12,7 +12,7 @@ def duplicate_name(name, existing_names):
         "Test 99" -> "Test 100"
     """
 
-    existing_names = set(existing_names)
+    existing_names = {str(item).casefold() for item in existing_names}
 
     match = re.match(r"^(.*?)(?:\s+(\d+))?$", name.strip())
 
@@ -29,7 +29,7 @@ def duplicate_name(name, existing_names):
     else:
         candidate = f"{base} 2"
 
-    while candidate in existing_names:
+    while candidate.casefold() in existing_names:
 
         match = re.match(r"^(.*)\s+(\d+)$", candidate)
 

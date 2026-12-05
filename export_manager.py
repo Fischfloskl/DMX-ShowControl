@@ -77,7 +77,7 @@ class ExportManager:
                     continue
 
                 sequence = self.audio_sequence_manager.load_sequence(
-                    item["id"]
+                    item["name"]
                 )
 
                 sequences.append(sequence)

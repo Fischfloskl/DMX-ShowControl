@@ -8,7 +8,7 @@
     <h3>{{ device.name }}</h3>
 
     <form action="/devices/edit/save" method="post">
-        <input type="hidden" name="id" value="{{ device.id }}">
+        <input type="hidden" name="id" value="{{ device.name }}">
 
         <div class="form-grid">
             <div>
@@ -151,7 +151,7 @@
                     onclick="window.location.href='/devices'">Cancel</button>
 
             <button class="btn-danger" type="button"
-                    onclick="deleteDevice('{{ device.id }}')">Delete</button>
+                    onclick="deleteDevice({{ device.name|tojson|forceescape }})">Delete</button>
         </div>
     </div>
     </form>
@@ -159,7 +159,7 @@
     <script>
     function deleteDevice(id) {
         if (confirm("Do you really want to delete this device?")) {
-            window.location.href = "/devices/delete?id=" + id;
+            window.location.href = "/devices/delete?id=" + encodeURIComponent(id);
         }
     }
     </script>

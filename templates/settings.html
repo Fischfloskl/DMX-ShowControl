@@ -10,7 +10,7 @@ Settings
 
 
 
-<!-- Einstellungen speichern -->
+<!-- Save settings -->
 
 <form method="post" action="/settings/save">
 
@@ -785,11 +785,11 @@ function exportDMX(){
     /*
      * PyWebView
      *
-     * In PyWebView wird der Download nicht wie
+     * In PyWebView, downloads do not behave like they do in
      * in einem normalen Browser behandelt.
      *
-     * Deshalb öffnen wir die Export-URL
-     * über Python im Standardbrowser.
+     * other browsers. Therefore, open the export URL
+     * in the default browser through Python.
      */
 
     if(
@@ -1032,7 +1032,7 @@ async function saveExternalApplication() {
     }
 
 
-    // Äußere Anführungszeichen entfernen
+    // Remove surrounding quotation marks
     if (
         path.startsWith('"') &&
         path.endsWith('"')
@@ -1059,7 +1059,7 @@ async function saveExternalApplication() {
     }
 
 
-    // / -> \ für Windows
+    // Convert / to \ for Windows
     path =
         path.replace(
             /\//g,
@@ -1067,7 +1067,7 @@ async function saveExternalApplication() {
         );
 
 
-    // Leerzeichen am Anfang/Ende nochmals entfernen
+    // Remove leading and trailing whitespace again
     path =
         path.trim();
 
@@ -1294,7 +1294,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Nur die Note übernehmen, die zum aktuellen Lernvorgang gehört.
+            // Use only the note associated with the current learning session.
             if (
                 learningTarget &&
                 data.learned_target === learningTarget &&

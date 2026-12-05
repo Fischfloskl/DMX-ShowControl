@@ -7,12 +7,12 @@
     <header class="lf-header">
         <div>
             <h1>Live Faders</h1>
-            <p class="lf-subtitle">Direkte DMX-Steuerung deiner Geräte</p>
+            <p class="lf-subtitle">Direct DMX control for your fixtures</p>
         </div>
 
         <div class="lf-controls">
             <button id="lf-live" class="lf-button lf-live">
-                Live aktivieren
+                Enable Live Output
             </button>
             <button id="lf-blackout" class="lf-button lf-blackout" disabled>
                 Blackout
@@ -21,27 +21,27 @@
     </header>
 
     <div id="lf-status" class="lf-status" role="status">
-        Live-Ausgabe deaktiviert
+        Live output is disabled
     </div>
 
     <div id="lf-device-tabs" class="lf-device-tabs"></div>
 
     <div id="lf-devices" class="lf-devices">
-        <p class="lf-loading">Geräte werden geladen …</p>
+        <p class="lf-loading">Loading fixtures …</p>
     </div>
 </div>
 
 <style>
-/* Befreiter, nativer vertikaler Slider isoliert von globalen CSS-Regeln */
+/* Native vertical slider isolated from global CSS rules */
 .lf-slider {
-    all: unset; /* Löscht JEDES globale CSS (Hintergründe, Rahmen, Abstände etc.) */
-    display: inline-block; /* Stellt sicher, dass Breiten/Höhen greifen */
+    all: unset; /* Clear global CSS such as backgrounds, borders, and spacing */
+    display: inline-block; /* Ensure width and height are applied */
     
-    appearance: auto !important; /* Zwingt den Browser zum Standard-Design */
-    -webkit-appearance: slider-vertical !important; /* Wichtig für Chrome/Safari, um das native Design zu erzwingen */
+    appearance: auto !important; /* Use the browser's native appearance */
+    -webkit-appearance: slider-vertical !important; /* Use native vertical sliders in Chrome and Safari */
 
-    height: 350px !important; /* Deine gewünschte Höhe */
-    width: 30px !important;   /* Breite der Klickzone */
+    height: 350px !important; /* Slider height */
+    width: 30px !important;   /* Click target width */
     margin: 0 auto !important;
     cursor: pointer !important;
 }
@@ -216,9 +216,9 @@
     margin-bottom: 10px;
 }
 
-/* Neuer, sauberer Container für den nativen vertikalen Slider */
+/* Clean container for the native vertical slider */
 .lf-slider-wrap {
-    height: 360px; /* Bietet genug Platz für die 350px Höhe */
+    height: 360px; /* Allow enough room for the 350px slider */
     width: 100%;
     display: flex;
     justify-content: center;
@@ -227,8 +227,8 @@
 
 /* Befreiter, nativer vertikaler Slider */
 .lf-slider {
-    height: 350px; /* Hier stellst du die gewünschte Höhe ein */
-    width: 30px;   /* Breite der Klickzone */
+    height: 350px; /* Slider height */
+    width: 30px;   /* Click target width */
     margin: 0 auto;
     cursor: pointer;
 }
@@ -330,20 +330,20 @@ window.LIVE_FADERS_CONFIG = {
 };
 
 // Da die Slider dynamisch per JavaScript aus der 'live_faders.js' erzeugt werden,
-// zwingen wir sie hier direkt nach dem Laden dazu, sich vertikal auszurichten.
+// Set the slider orientation after it has loaded.
 document.addEventListener("DOMContentLoaded", () => {
     const observer = new MutationObserver(() => {
         const sliders = document.querySelectorAll('.lf-slider');
         sliders.forEach(slider => {
             if (!slider.hasAttribute('orient')) {
-                slider.setAttribute('orient', 'vertical'); // Für Firefox/Standard
-                slider.style.writingMode = 'vertical-lr';  /* Für Chrome/Safari/Edge */
-                slider.style.direction = 'rtl';            /* Sorgt dafür, dass 0 unten und 255 oben ist */
+                slider.setAttribute('orient', 'vertical'); // Firefox and standard browsers
+                slider.style.writingMode = 'vertical-lr';  /* Chrome, Safari, and Edge */
+                slider.style.direction = 'rtl';            /* Place 0 at the bottom and 255 at the top */
             }
         });
     });
 
-    // Beobachtet den Container, da die Geräte per API/JS nachgeladen werden
+    // Observe the container because fixtures are loaded asynchronously via the API.
     const devicesContainer = document.getElementById('lf-devices');
     if (devicesContainer) {
         observer.observe(devicesContainer, { childList: true, subtree: true });

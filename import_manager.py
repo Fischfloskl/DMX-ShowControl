@@ -6,6 +6,8 @@ import tempfile
 import zipfile
 from io import BytesIO
 from pathlib import Path, PurePosixPath
+from reference_utils import migrate_identifiers
+from project_manager import project_manager
 
 
 class ImportManager:
@@ -61,6 +63,17 @@ class ImportManager:
 
 
         return new_id
+
+    @staticmethod
+    def get_free_name(items, wanted):
+        base = str(wanted or "Imported item").strip() or "Imported item"
+        used = {str(item.get("name", "")).casefold() for item in items}
+        candidate = base
+        index = 2
+        while candidate.casefold() in used:
+            candidate = f"{base} - Imported {index}"
+            index += 1
+        return candidate
 
 
 
@@ -124,16 +137,12 @@ class ImportManager:
             )
 
 
-            old_id = new["id"]
-
-
-            new["id"] = self.get_free_id(
-                self.devices.devices,
-                old_id
-            )
-
-
-            mappings["devices"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported device"))
+            new["name"] = self.get_free_name(self.devices.devices, old_name)
+            new.pop("id", None)
+            mappings["devices"][old_id] = new["name"]
+            mappings["devices"][old_name] = new["name"]
 
 
             self.devices.devices.append(
@@ -161,16 +170,12 @@ class ImportManager:
             )
 
 
-            old_id = new["id"]
-
-
-            new["id"] = self.get_free_id(
-                self.scene_manager.scenes,
-                old_id
-            )
-
-
-            mappings["scenes"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported scene"))
+            new["name"] = self.get_free_name(self.scene_manager.scenes, old_name)
+            new.pop("id", None)
+            mappings["scenes"][old_id] = new["name"]
+            mappings["scenes"][old_name] = new["name"]
 
             # Geräte IDs in Szene anpassen
 
@@ -181,20 +186,13 @@ class ImportManager:
 
                 for old_device, values in new["devices"].items():
 
-                    old_device = int(old_device)
-
-
-                    if old_device in mappings["devices"]:
-
-                        new_device = mappings["devices"][old_device]
-
-                    else:
-
-                        new_device = old_device
+                    new_device = mappings["devices"].get(
+                        str(old_device), str(old_device)
+                    )
 
 
 
-                    fixed_devices[str(new_device)] = values
+                    fixed_devices[new_device] = values
 
 
 
@@ -225,16 +223,12 @@ class ImportManager:
             )
 
 
-            old_id = new["id"]
-
-
-            new["id"] = self.get_free_id(
-                self.fade_manager.fades,
-                old_id
-            )
-
-
-            mappings["fades"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported fade"))
+            new["name"] = self.get_free_name(self.fade_manager.fades, old_name)
+            new.pop("id", None)
+            mappings["fades"][old_id] = new["name"]
+            mappings["fades"][old_name] = new["name"]
 
             # Geräte IDs in Fade anpassen
 
@@ -248,10 +242,14 @@ class ImportManager:
                 )
 
 
-                if old_device in mappings["devices"]:
+                fade_device["device"] = mappings["devices"].get(
+                    str(old_device), str(old_device)
+                )
 
-                    fade_device["device"] = (
-                        mappings["devices"][old_device]
+            for field in ("start_scene", "end_scene"):
+                if field in new:
+                    new[field] = mappings["scenes"].get(
+                        str(new[field]), new[field]
                     )
 
             self.fade_manager.fades.append(
@@ -270,14 +268,12 @@ class ImportManager:
 
             new = copy.deepcopy(strobe)
 
-            old_id = int(new["id"])
-
-            new["id"] = self.get_free_id(
-                self.strobe_manager.strobes,
-                old_id
-            )
-
-            mappings["strobes"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported strobe"))
+            new["name"] = self.get_free_name(self.strobe_manager.strobes, old_name)
+            new.pop("id", None)
+            mappings["strobes"][old_id] = new["name"]
+            mappings["strobes"][old_name] = new["name"]
 
             # Update references inside strobe states.
             for state in new.get("states", []):
@@ -285,18 +281,11 @@ class ImportManager:
                 state_type = state.get("type")
                 target = state.get("target")
 
-                try:
-                    target = int(target)
-                except (TypeError, ValueError):
-                    continue
-
                 if state_type == "scene":
-                    if target in mappings["scenes"]:
-                        state["target"] = mappings["scenes"][target]
+                    state["target"] = mappings["scenes"].get(str(target), target)
 
                 elif state_type == "fade":
-                    if target in mappings["fades"]:
-                        state["target"] = mappings["fades"][target]
+                    state["target"] = mappings["fades"].get(str(target), target)
 
             self.strobe_manager.strobes.append(new)
 
@@ -318,16 +307,12 @@ class ImportManager:
             )
 
 
-            old_id = new["id"]
-
-
-            new["id"] = self.get_free_id(
-                self.sequence_manager.sequences,
-                old_id
-            )
-
-
-            mappings["sequences"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported sequence"))
+            new["name"] = self.get_free_name(self.sequence_manager.sequences, old_name)
+            new.pop("id", None)
+            mappings["sequences"][old_id] = new["name"]
+            mappings["sequences"][old_name] = new["name"]
 
 
 
@@ -347,11 +332,7 @@ class ImportManager:
                     )
 
 
-                    if old in mappings["scenes"]:
-
-                        step["target"] = (
-                            mappings["scenes"][old]
-                        )
+                    step["target"] = mappings["scenes"].get(str(old), old)
 
 
 
@@ -365,23 +346,13 @@ class ImportManager:
                     )
 
 
-                    if old in mappings["fades"]:
-
-                        step["target"] = (
-                            mappings["fades"][old]
-                        )
+                    step["target"] = mappings["fades"].get(str(old), old)
 
                 if step.get("action") == "strobe":
 
                     old = step.get("target")
 
-                    try:
-                        old = int(old)
-                    except (TypeError, ValueError):
-                        old = None
-
-                    if old in mappings["strobes"]:
-                        step["target"] = mappings["strobes"][old]
+                    step["target"] = mappings["strobes"].get(str(old), old)
 
             self.sequence_manager.sequences.append(
                 new
@@ -429,10 +400,7 @@ class ImportManager:
 
             new = copy.deepcopy(sequence)
 
-            old_id = str(new.get("id", "")).strip()
-
-            if not old_id:
-                continue
+            old_id = str(new.get("id", new.get("name", ""))).strip()
 
             base_name = str(
                 new.get("name", "Audio Sequence")
@@ -448,12 +416,25 @@ class ImportManager:
             new.pop("id", None)
             new["name"] = new_name
 
+            for action in new.get("actions", []):
+                action_type = action.get("type")
+                reference_kind = {
+                    "scene": "scenes",
+                    "fade": "fades",
+                    "strobe": "strobes",
+                }.get(action_type)
+                if reference_kind and "target" in action:
+                    action["target"] = mappings[reference_kind].get(
+                        str(action["target"]), action["target"]
+                    )
+
             created = self.audio_sequence_manager.create_sequence(
                 new_name,
                 new
             )
 
-            mappings["audio_sequences"][old_id] = created["id"]
+            mappings["audio_sequences"][old_id] = created["name"]
+            mappings["audio_sequences"][base_name] = created["name"]
 
             existing_names.add(new_name.casefold())
 
@@ -487,16 +468,12 @@ class ImportManager:
             )
 
 
-            old_id = new["id"]
-
-
-            new["id"] = self.get_free_id(
-                self.trigger_manager.triggers,
-                old_id
-            )
-
-
-            mappings["triggers"][old_id] = new["id"]
+            old_id = str(new.get("id", new.get("name", "")))
+            old_name = str(new.get("name", "Imported trigger"))
+            new["name"] = self.get_free_name(self.trigger_manager.triggers, old_name)
+            new.pop("id", None)
+            mappings["triggers"][old_id] = new["name"]
+            mappings["triggers"][old_name] = new["name"]
 
 
 
@@ -516,11 +493,7 @@ class ImportManager:
                     )
 
 
-                    if old in mappings["scenes"]:
-
-                        action["target"] = (
-                            mappings["scenes"][old]
-                        )
+                    action["target"] = mappings["scenes"].get(str(old), old)
 
 
 
@@ -534,11 +507,7 @@ class ImportManager:
                     )
 
 
-                    if old in mappings["sequences"]:
-
-                        action["target"] = (
-                            mappings["sequences"][old]
-                        )
+                    action["target"] = mappings["sequences"].get(str(old), old)
 
 
 
@@ -552,23 +521,13 @@ class ImportManager:
                     )
 
 
-                    if old in mappings["fades"]:
-
-                        action["target"] = (
-                            mappings["fades"][old]
-                        )
+                    action["target"] = mappings["fades"].get(str(old), old)
 
                 elif action.get("type") == "strobe":
 
                     old = action.get("target")
 
-                    try:
-                        old = int(old)
-                    except (TypeError, ValueError):
-                        old = None
-
-                    if old in mappings["strobes"]:
-                        action["target"] = mappings["strobes"][old]
+                    action["target"] = mappings["strobes"].get(str(old), old)
 
 
                 elif action.get("type") == "audio_start":
@@ -579,13 +538,9 @@ class ImportManager:
                         action["target"] = mappings["audio_sequences"][old]
 
                 elif action.get("type") == "audio_sequence":
-
-                    if action.get("operation", "start") == "start":
-
-                        old = str(action.get("target", "")).strip()
-
-                        if old in mappings["audio_sequences"]:
-                            action["target"] = mappings["audio_sequences"][old]
+                    old = str(action.get("target", "")).strip()
+                    if old in mappings["audio_sequences"]:
+                        action["target"] = mappings["audio_sequences"][old]
 
 
 
@@ -762,8 +717,8 @@ class ImportManager:
             self.audio_sequence_manager._validate_settings(sequence_settings)
 
     def _replace_data_from_backup(self, contents):
-        application_root = Path.cwd().resolve()
-        data_path = application_root / "data"
+        application_root = project_manager.active_directory
+        data_path = project_manager.data_directory
         if data_path.is_symlink() or getattr(data_path, "is_junction", lambda: False)():
             raise ValueError("Refusing to replace a redirected data directory.")
         data_path.mkdir(parents=True, exist_ok=True)
@@ -838,3 +793,13 @@ class ImportManager:
         self.audio_sequence_manager.active_sequence = None
         self.audio_sequence_manager.running = False
         self.audio_sequence_manager.error = None
+        migrate_identifiers([
+            ("devices", self.devices, "devices"),
+            ("scenes", self.scene_manager, "scenes"),
+            ("fades", self.fade_manager, "fades"),
+            ("strobes", self.strobe_manager, "strobes"),
+            ("sequences", self.sequence_manager, "sequences"),
+            ("triggers", self.trigger_manager, "triggers"),
+        ],
+           audio_sequence_manager=self.audio_sequence_manager,
+           data_directory=str(project_manager.data_directory))

@@ -10,15 +10,9 @@
         "mode": "edit",
         "timing-global-record": "r",
         "timing-global-sim": "mediaplaypause",
-        "timing-live": "arrowup",
-        "timing-mode": "global",
-        "external_applications": [
-            {
-                "path": "C:\\Program Files (x86)\\Tobias Erichsen\\loopMIDI\\loopMIDI.exe",
-                "start_with_app": false,
-                "stop_with_app": false
-            }
-        ],
+        "timing-live": "f3",
+        "timing-mode": "live",
+        "external_applications": [],
         "midi_input_port": "DMX-ShowControl MIDI 1 0",
         "midi_note_name_highest": "G8",
         "midi_note_name_lowest": "C-2",

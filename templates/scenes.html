@@ -86,7 +86,7 @@ Actions
 <td>
 
 <button
-onclick="window.location.href='/scenes/edit?id={{ scene.id }}'"
+onclick="window.location.href='/scenes/edit?id={{ scene.name|urlencode }}'"
 class="btna"
 style="background:#292929;">
 
@@ -94,10 +94,15 @@ Edit
 
 </button>
 <button
-    onclick="window.location.href='/scenes/duplicate?id={{ scene.id }}'"
+    onclick="window.location.href='/scenes/duplicate?id={{ scene.name|urlencode }}'"
     class="btn-secondary"
     style="background:#292929;">
     Duplicate
+</button>
+<button
+    class="btn-danger"
+    onclick="deleteScene({{ scene.name|tojson|forceescape }})">
+    Delete
 </button>
 
 </td>
@@ -113,5 +118,12 @@ Edit
 
 </div>
 
+
+<script>
+function deleteScene(name) {
+    if (!confirm(`Delete scene "${name}"?`)) return;
+    window.location.href = `/scenes/delete?id=${encodeURIComponent(name)}`;
+}
+</script>
 
 {% endblock %}

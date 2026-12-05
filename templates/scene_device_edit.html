@@ -55,7 +55,7 @@ Save
 <button
 type="button"
 class="btna"
-onclick="window.location.href='/scenes/edit?id={{ scene.id }}'">
+onclick="window.location.href='/scenes/edit?id={{ scene.name|urlencode }}'">
 
 Cancel
 
@@ -115,13 +115,13 @@ Delete device
 <input
 type="hidden"
 name="scene_id"
-value="{{ scene.id }}">
+value="{{ scene.name }}">
 
 
 <input
 type="hidden"
 name="device_id"
-value="{{ device.id }}">
+value="{{ device.name }}">
 
 
 
@@ -152,10 +152,10 @@ value="{{ device.id }}">
         {% endfor %}
 
         {% if z.r and z.g and z.b %}
-            {% set rv = scene.devices[device.id|string].get(z.r|string, 0) %}
-            {% set gv = scene.devices[device.id|string].get(z.g|string, 0) %}
-            {% set bv = scene.devices[device.id|string].get(z.b|string, 0) %}
-            {% set wv = scene.devices[device.id|string].get(z.w|string, 0) if z.w else 0 %}
+            {% set rv = scene.devices[device.name|string].get(z.r|string, 0) %}
+            {% set gv = scene.devices[device.name|string].get(z.g|string, 0) %}
+            {% set bv = scene.devices[device.name|string].get(z.b|string, 0) %}
+            {% set wv = scene.devices[device.name|string].get(z.w|string, 0) if z.w else 0 %}
 
             <div class="channel-card">
                 <div class="channel-header">
@@ -242,7 +242,7 @@ value="{{ device.id }}">
         {% endfor %}
 
         {% if not skip.value and fn != 'Disabled' %}
-            {% set value = scene.devices[device.id|string].get(channel|string, 0) %}
+            {% set value = scene.devices[device.name|string].get(channel|string, 0) %}
 
             <div class="channel-card">
                 <div class="channel-header">
@@ -304,7 +304,7 @@ Save
 <button
 type="button"
 class="btna"
-onclick="window.location.href='/scenes/edit?id={{ scene.id }}'">
+onclick="window.location.href='/scenes/edit?id={{ scene.name|urlencode }}'">
 
 Cancel
 
@@ -501,7 +501,7 @@ function removeDevice(){
 
 
         window.location.href =
-        "/scenes/device/remove?scene={{ scene.id }}&device={{ device.id }}";
+        "/scenes/device/remove?scene={{ scene.name|urlencode }}&device={{ device.name|urlencode }}";
 
 
     }
@@ -533,7 +533,7 @@ function applyDevice(){
         },
 
         body: JSON.stringify({
-            device_id: "{{ device.id }}",
+            device_id: {{ device.name|tojson }},
             channels: channels
         })
 

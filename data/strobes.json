@@ -3,7 +3,6 @@
     "version": 1,
     "data": [
         {
-            "id": 1,
             "name": "1243245",
             "cycles": 10,
             "time": 10000,
@@ -18,6 +17,96 @@
                 {
                     "type": "scene",
                     "target": 3
+                }
+            ]
+        },
+        {
+            "name": "1243245 - Imported 2",
+            "cycles": 10,
+            "time": 10000,
+            "mode": "timed",
+            "time_a": 100,
+            "time_b": 100,
+            "states": [
+                {
+                    "type": "scene",
+                    "target": 6
+                },
+                {
+                    "type": "scene",
+                    "target": 7
+                }
+            ]
+        },
+        {
+            "name": "1",
+            "cycles": 100,
+            "time": 10000,
+            "mode": "timed",
+            "time_a": 10,
+            "time_b": 10,
+            "states": [
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "type": "scene",
+                    "target": "light full"
+                }
+            ]
+        },
+        {
+            "name": "1243245 - Imported 3",
+            "cycles": 10,
+            "time": 10000,
+            "mode": "timed",
+            "time_a": 100,
+            "time_b": 100,
+            "states": [
+                {
+                    "type": "scene",
+                    "target": 2
+                },
+                {
+                    "type": "scene",
+                    "target": 3
+                }
+            ]
+        },
+        {
+            "name": "1243245 - Imported 4",
+            "cycles": 10,
+            "time": 10000,
+            "mode": "timed",
+            "time_a": 100,
+            "time_b": 100,
+            "states": [
+                {
+                    "type": "scene",
+                    "target": 6
+                },
+                {
+                    "type": "scene",
+                    "target": 7
+                }
+            ]
+        },
+        {
+            "name": "1 - Imported 2",
+            "cycles": 100,
+            "time": 10000,
+            "mode": "timed",
+            "time_a": 10,
+            "time_b": 10,
+            "states": [
+                {
+                    "type": "scene",
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "type": "scene",
+                    "target": "light full"
                 }
             ]
         }

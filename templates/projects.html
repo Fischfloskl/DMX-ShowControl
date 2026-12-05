@@ -1,0 +1,73 @@
+{% if mode == "edit" %}{% extends "base.html" %}{% else %}{% extends "show_base.html" %}{% endif %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Projects</h1>
+    <p>Each project stores its fixtures, scenes, fades, sequences, triggers, audio sequences, and visualizer data separately.</p>
+</div>
+
+{% if project_message %}
+<div class="card" role="status">{{ project_message }}</div>
+{% endif %}
+
+<div class="card">
+    <h2>Active Project</h2>
+    <p><strong>{{ active_project.name }}</strong></p>
+    <p style="color:#999;">Project ID: {{ active_project.id }}</p>
+</div>
+
+<div class="card">
+    <h2>Save as New Project</h2>
+    <p>By default, a full copy of the active project is created and opened.</p>
+    <form method="post" action="/projects/create">
+        <label for="project-name">Project Name</label>
+        <input id="project-name" name="name" maxlength="100" required placeholder="e.g. Summer Festival 2027">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;">
+            <input type="checkbox" class="checkbox" name="copy_active" checked>
+            Copy current project
+        </label>
+        <button class="btn-success" type="submit">Save Project</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Saved Projects</h2>
+    {% if projects %}
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Name</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                {% for project in projects %}
+                    <tr>
+                        <td>{{ project.name }}</td>
+                        <td>{{ project.created_at }}</td>
+                        <td>{% if project.id == active_project.id %}<b style="color: #30ff41;">Active</b>{% else %}Saved{% endif %}</td>
+                        <td>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                            {% if project.id != active_project.id %}
+                            <form method="post" action="/projects/activate">
+                                <input type="hidden" name="project_id" value="{{ project.id }}">
+                                <button class="btn-primary" style="background: #292929;" type="submit">Open</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="/projects/delete"
+                                  onsubmit="return confirm(this.dataset.confirm)"
+                                  data-confirm="Delete project &quot;{{ project.name }}&quot;? This cannot be undone.">
+                                <input type="hidden" name="project_id" value="{{ project.id }}">
+                                <button class="btn-danger" type="submit"
+                                        {% if projects|length <= 1 %}disabled title="At least one project must remain."{% endif %}>
+                                    Delete
+                                </button>
+                            </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No projects available yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

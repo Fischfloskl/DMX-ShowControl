@@ -5,6 +5,7 @@ import time
 #from fade_manager import fade_manager
 import copy
 from name_helper import duplicate_name
+from project_manager import project_manager
 
 
 SEQUENCE_FILE = "data/sequences.json"
@@ -22,6 +23,7 @@ class SequenceManager:
         strobe_manager
         ):
 
+        self.file = str(project_manager.data_path("sequences.json"))
         self.sequences = []
         self.scene_manager = scene_manager
         self.dmx = dmx_manager
@@ -35,18 +37,25 @@ class SequenceManager:
 
         self.load()
 
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "sequences.json")
+        # Do not let the previously active project's sequences leak into an
+        # empty project when its file does not exist yet.
+        self.sequences = []
+        self.load()
+
 
 
     def load(self):
 
-        if not os.path.exists(SEQUENCE_FILE):
-
+        if not os.path.exists(self.file):
+            self.sequences = []
             self.save()
             return
 
 
         with open(
-            SEQUENCE_FILE,
+            self.file,
             "r",
             encoding="utf-8"
         ) as f:
@@ -74,14 +83,11 @@ class SequenceManager:
 
     def save(self):
 
-        os.makedirs(
-            "data",
-            exist_ok=True
-        )
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
 
 
         with open(
-            SEQUENCE_FILE,
+            self.file,
             "w",
             encoding="utf-8"
         ) as f:
@@ -115,7 +121,7 @@ class SequenceManager:
 
         for seq in self.sequences:
 
-            if seq["id"] == seq_id:
+            if seq.get("name") == str(seq_id):
 
                 return seq
 
@@ -124,20 +130,13 @@ class SequenceManager:
 
 
     def get_next_id(self):
-
-        if not self.sequences:
-
-            return 1
-
-
-        return max(
-            s["id"]
-            for s in self.sequences
-        ) + 1
+        return None
 
 
 
     def add(self, sequence):
+        sequence["name"] = self.validate_name(sequence.get("name"))
+        sequence.pop("id", None)
 
         self.sequences.append(
             sequence
@@ -151,7 +150,7 @@ class SequenceManager:
 
         self.sequences = [
             seq for seq in self.sequences
-            if seq["id"] != seq_id
+            if seq.get("name") != str(seq_id)
         ]
 
         self.save()
@@ -303,7 +302,7 @@ class SequenceManager:
 
         new_sequence = copy.deepcopy(sequence)
 
-        new_sequence["id"] = self.get_next_id()
+        new_sequence.pop("id", None)
 
         new_sequence["name"] = duplicate_name(
             sequence["name"],
@@ -315,3 +314,15 @@ class SequenceManager:
         self.save()
 
         return new_sequence
+
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Sequence name is required.")
+        if any(
+            str(sequence.get("name", "")).casefold() == name.casefold()
+            and str(sequence.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for sequence in self.sequences
+        ):
+            raise ValueError(f'A sequence named "{name}" already exists.')
+        return name

@@ -60,7 +60,7 @@ class MusicBeatEngine:
                 }
 
                 if source not in allowed:
-                    raise ValueError("Ungültige EQ-Quelle.")
+                    raise ValueError("Invalid EQ source.")
 
                 self._config["source"] = source
 
@@ -79,7 +79,7 @@ class MusicBeatEngine:
 
                 if not isinstance(weights, list) or len(weights) != 8:
                     raise ValueError(
-                        "eq_weights muss genau acht Werte enthalten."
+                        "eq_weights must contain exactly eight values."
                     )
 
                 self._config["eq_weights"] = [
@@ -277,7 +277,7 @@ class MusicBeatEngine:
                             with self._lock:
                                 self._state["error"] = (
                                     "Keine neuen Audiodaten. "
-                                    "Bitte Audio-Capture prüfen."
+                                    "Check audio capture."
                                 )
                         continue
 

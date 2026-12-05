@@ -853,6 +853,10 @@
             Manual Control
         </div>
 
+        <button id="sendDmxNow" type="button" title="Send current values to the DMX output once">
+            Send DMX Now
+        </button>
+
         <select id="deviceSelect">
 
             <option value="">
@@ -861,7 +865,7 @@
 
             {% for device in devices %}
 
-                <option value="{{ device.id }}">
+                <option value="{{ device.name }}">
                     {{ device.name }}
                 </option>
 

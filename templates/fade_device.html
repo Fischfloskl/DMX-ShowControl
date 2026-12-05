@@ -7,14 +7,14 @@
 
 <form action="/fades/device/save" method="post">
 
-    <input type="hidden" name="fade_id" value="{{ fade.id }}">
-    <input type="hidden" name="device_id" value="{{ device.id }}">
+    <input type="hidden" name="fade_id" value="{{ fade.name }}">
+    <input type="hidden" name="device_id" value="{{ device.name }}">
 
     <div class="card">
         <div class="scene-actions">
             <button type="submit" class="btn-success save-button">Save</button>
             <button type="button" class="btna"
-                    onclick="window.location.href='/fades/edit?id={{ fade.id }}'">
+                    onclick="window.location.href='/fades/edit?id={{ fade.name|urlencode }}'">
                 Cancel
             </button>
         </div>
@@ -212,7 +212,7 @@
         <div class="scene-actions">
             <button type="submit" class="btn-success save-button">Save</button>
             <button type="button" class="btna"
-                    onclick="window.location.href='/fades/edit?id={{ fade.id }}'">
+                    onclick="window.location.href='/fades/edit?id={{ fade.name|urlencode }}'">
                 Cancel
             </button>
         </div>

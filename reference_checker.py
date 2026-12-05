@@ -86,7 +86,7 @@ class ReferenceChecker:
                 problems.append(self._problem(
                     "scene_devices",
                     f'Scene "{scene_name}"',
-                    "Device assignments must be a mapping of device IDs to settings.",
+                    "Device assignments must be a mapping of device names to settings.",
                 ))
                 continue
 

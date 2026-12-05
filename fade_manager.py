@@ -2,28 +2,30 @@ import json
 import os
 import copy
 from name_helper import duplicate_name
+from project_manager import project_manager
 
 class FadeManager:
 
-    FILE = "data/fades.json"
-
-
     def __init__(self):
-
+        self.file = str(project_manager.data_path("fades.json"))
         self.fades = []
 
         self.load()
 
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "fades.json")
+        self.load()
+
     def load(self):
 
-        if not os.path.exists(self.FILE):
+        if not os.path.exists(self.file):
             self.fades = []
             self.save()
             return
 
         try:
             with open(
-                self.FILE,
+                self.file,
                 "r",
                 encoding="utf-8"
             ) as f:
@@ -64,8 +66,8 @@ class FadeManager:
 
             try:
                 os.rename(
-                    self.FILE,
-                    self.FILE + ".broken"
+                    self.file,
+                    self.file + ".broken"
                 )
             except OSError:
                 pass
@@ -88,13 +90,13 @@ class FadeManager:
 
 
         os.makedirs(
-            os.path.dirname(self.FILE),
+            os.path.dirname(self.file),
             exist_ok=True
         )
 
 
         with open(
-            self.FILE,
+            self.file,
             "w",
             encoding="utf-8"
         ) as f:
@@ -108,22 +110,13 @@ class FadeManager:
 
 
     def next_id(self):
-
-        if not self.fades:
-
-            return 1
-
-        return max(
-            fade["id"]
-            for fade in self.fades
-        ) + 1
+        return None
 
 
     def add(self, name):
+        name = self.validate_name(name)
 
         fade = {
-
-            "id": self.next_id(),
 
             "name": name,
 
@@ -144,13 +137,13 @@ class FadeManager:
         return fade
 
 
-    def delete(self, fade_id):
+    def delete(self, fade_name):
 
         self.fades = [
 
             fade
             for fade in self.fades
-            if fade["id"] != fade_id
+            if fade.get("name") != str(fade_name)
 
         ]
 
@@ -169,18 +162,7 @@ class FadeManager:
 
 
     def get_id(self, fade_id):
-
-        try:
-            fade_id = int(fade_id)
-        except (TypeError, ValueError):
-            return None
-
-        for fade in self.fades:
-
-            if fade["id"] == fade_id:
-                return fade
-
-        return None
+        return self.get(fade_id)
 
 
     def rename(self, fade_id, name):
@@ -189,8 +171,20 @@ class FadeManager:
 
         if fade:
 
-            fade["name"] = name
+            fade["name"] = self.validate_name(name, exclude_name=fade.get("name"))
             self.save()
+
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Fade name is required.")
+        if any(
+            str(fade.get("name", "")).casefold() == name.casefold()
+            and str(fade.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for fade in self.fades
+        ):
+            raise ValueError(f'A fade named "{name}" already exists.')
+        return name
 
 
     def exists(self, name):
@@ -211,7 +205,7 @@ class FadeManager:
 
         new_fade = copy.deepcopy(fade)
 
-        new_fade["id"] = self.next_id()
+        new_fade.pop("id", None)
 
         new_fade["name"] = duplicate_name(
             fade["name"],

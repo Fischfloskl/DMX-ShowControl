@@ -129,7 +129,7 @@
             container.appendChild(meter);
         });
     }
-    function sequenceId(item) { return item.id ?? item.sequence_id ?? null; }
+    function sequenceName(item) { return item.name ?? null; }
     function renderSequences(items) {
         const body = $("audio-sequences-body");
         body.replaceChildren();
@@ -139,20 +139,20 @@
             return;
         }
         for (const item of items) {
-            const id = sequenceId(item), row = body.insertRow();
+            const nameKey = sequenceName(item), row = body.insertRow();
             const nameCell = row.insertCell();
             const name = document.createElement("span"); name.className = "sequence-name"; name.textContent = item.name || item.filename || "Unnamed"; nameCell.appendChild(name);
-            const isActive = id != null && String(id) === String(activeSequence);
+            const isActive = nameKey != null && String(nameKey) === String(activeSequence);
             if (isActive) { const badge = document.createElement("span"); badge.className = "active-label"; badge.textContent = "Active"; nameCell.appendChild(badge); }
             row.insertCell().textContent = isActive ? "Running" : "Stopped";
             const actions = row.insertCell(); actions.className = "row-actions";
             const addButton = (label, action, classname, disabled = false, css) => {
-                const button = document.createElement("button"); button.type = "button"; button.textContent = label; button.dataset.action = action; button.dataset.id = id == null ? "" : String(id); button.className = classname; button.disabled = disabled || busy; actions.appendChild(button); button.style = css;
+                const button = document.createElement("button"); button.type = "button"; button.textContent = label; button.dataset.action = action; button.dataset.name = nameKey == null ? "" : String(nameKey); button.className = classname; button.disabled = disabled || busy; actions.appendChild(button); button.style = css;
             };
-            addButton(isActive ? "Running" : "Start", "start", "btn-success", id == null || isActive, "");
+            addButton(isActive ? "Running" : "Start", "start", "btn-success", nameKey == null || isActive, "");
             if (isActive) addButton("Stop", "stop", "btn-danger");
-            addButton("Edit", "edit", "btn-secondary", id == null, "background:#292929;");
-            addButton("Delete", "delete", "btn-danger", id == null, "");
+            addButton("Edit", "edit", "btn-secondary", nameKey == null, "background:#292929;");
+            addButton("Delete", "delete", "btn-danger", nameKey == null, "");
         }
     }
     async function loadSequences() {
@@ -169,7 +169,7 @@
     async function refreshActiveSequence() {
         try {
             const data = await api("/api/audio-sequences/active"), state = data.state || data;
-            activeSequence = state.active_sequence_id ?? state.active_sequence ?? null;
+            activeSequence = state.active_sequence ?? state.active_sequence_id ?? null;
             const name = state.active_sequence_name || (activeSequence ? String(activeSequence) : "None");
             $("active-sequence-name").textContent = name;
             status("music-status-dot", "music-status", activeSequence ? `Running: ${name}` : "No audio sequence is active", activeSequence ? "running" : "");
@@ -198,7 +198,7 @@
         if (busy) return;
         busy = true; message("music-error", "");
         try {
-            await api("/api/audio-sequences/stop", {method:"POST", body:JSON.stringify({sequence_id:id})});
+            await api("/api/audio-sequences/stop", {method:"POST", body:JSON.stringify({sequence_name:id})});
             activeSequence = null; message("music-error", "Audio sequence stopped.");
             await Promise.all([refreshActiveSequence(), pollMusicStatus(), pollAudioStatus(), loadSequences()]);
         } catch (error) { message("music-error", error.message); }
@@ -209,7 +209,7 @@
         message("sequence-message", "");
         try {
             const data = await api(`/api/audio-sequences/${encodeURIComponent(id)}/start`, {method:"POST", body:"{}"});
-            activeSequence = data.sequence_id ?? data.active_sequence ?? id;
+            activeSequence = data.sequence_name ?? data.active_sequence ?? id;
             message("sequence-message", `Started “${data.sequence_name || id}”.`);
             await Promise.all([refreshActiveSequence(), pollMusicStatus(), pollAudioStatus(), loadSequences()]);
         } catch (error) { message("sequence-message", error.message); }
@@ -224,11 +224,11 @@
     $("refresh-sequences").addEventListener("click", () => { loadSequences(); refreshActiveSequence(); });
     $("audio-sequences-body").addEventListener("click", event => {
         const button = event.target.closest("button[data-action]"); if (!button || button.disabled) return;
-        const {id, action} = button.dataset;
-        if (action === "start") startSequence(id);
-        if (action === "stop") stopSequence(id);
-        if (action === "edit" && id) window.location.href = `/audio-sequences/edit?id=${encodeURIComponent(id)}`;
-        if (action === "delete") deleteSequence(id);
+        const {name, action} = button.dataset;
+        if (action === "start") startSequence(name);
+        if (action === "stop") stopSequence(name);
+        if (action === "edit" && name) window.location.href = `/audio-sequences/edit?id=${encodeURIComponent(name)}`;
+        if (action === "delete") deleteSequence(name);
     });
     function stopPolling() { clearInterval(audioPollTimer); clearInterval(musicPollTimer); clearInterval(sequencePollTimer); }
     function startPolling() {

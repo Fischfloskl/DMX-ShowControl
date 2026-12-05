@@ -11,7 +11,7 @@
 
 <form action="/fades/save" method="post">
     <div class="card">
-        <input type="hidden" name="id" value="{{ fade.id }}">
+        <input type="hidden" name="id" value="{{ fade.name }}">
 
         <label>Name</label>
         <input
@@ -117,8 +117,8 @@
             <select class="btna" name="start_scene" id="start_scene">
                 {% for scene in scenes %}
                 <option
-                    value="{{ scene.id }}"
-                    {% if fade.get('start_scene')|string == scene.id|string %}selected{% endif %}
+                    value="{{ scene.name }}"
+                    {% if fade.get('start_scene') == scene.name %}selected{% endif %}
                 >
                     {{ scene.name }}
                 </option>
@@ -131,8 +131,8 @@
             <select class="btna" name="end_scene" id="end_scene">
                 {% for scene in scenes %}
                 <option
-                    value="{{ scene.id }}"
-                    {% if fade.get('end_scene')|string == scene.id|string %}selected{% endif %}
+                    value="{{ scene.name }}"
+                    {% if fade.get('end_scene') == scene.name %}selected{% endif %}
                 >
                     {{ scene.name }}
                 </option>
@@ -178,7 +178,7 @@
             <tbody>
                 {% for fade_device in fade.get("devices", []) %}
                     {% for device in devices %}
-                        {% if device["id"]|int == fade_device.device|int %}
+                        {% if device.name == fade_device.device %}
                         <tr>
                             <td>{{ device.name }}</td>
                             <td>
@@ -197,7 +197,7 @@
                                     class="btn-primary"
                                     type="button"
                                     style="background:#292929;"
-                                    onclick="window.location.href='/fades/device?fade={{ fade.id }}&device={{ device.id }}'"
+                                    onclick="window.location.href='/fades/device?fade={{ fade.name|urlencode }}&device={{ device.name|urlencode }}'"
                                 >
                                     Edit
                                 </button>
@@ -214,11 +214,11 @@
         <h2>Add Device</h2>
 
         <form action="/fades/device/add" method="post">
-            <input type="hidden" name="fade_id" value="{{ fade.id }}">
+            <input type="hidden" name="fade_id" value="{{ fade.name }}">
 
             <select class="btna" name="device_id" required>
                 {% for device in devices %}
-                <option value="{{ device.id }}">{{ device.name }}</option>
+                <option value="{{ device.name }}">{{ device.name }}</option>
                 {% endfor %}
             </select>
 
@@ -267,7 +267,7 @@ function updateFadeType() {
 
 function deleteFade() {
     if (confirm("Do you really want to delete this fade?")) {
-        window.location.href = "/fades/delete?id={{ fade.id }}";
+        window.location.href = "/fades/delete?id={{ fade.name|urlencode }}";
     }
 }
 

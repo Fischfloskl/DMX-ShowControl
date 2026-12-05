@@ -136,7 +136,7 @@ Actions
 
 <button
 class="btn-success"
-onclick="startSequence({{seq.id}})">
+onclick="startSequence({{seq.name|tojson|forceescape}})">
 
 Apply Seq. to DMX
 
@@ -158,14 +158,14 @@ Clear DMX
 <button
 class="btn-primary"
 style="background:#292929;"
-onclick="window.location.href='/sequences/edit?id={{seq.id}}'">
+onclick="window.location.href='/sequences/edit?id={{seq.name|urlencode}}'">
 
 Edit
 
 </button>
 
 <button
-    onclick="window.location.href='/sequences/duplicate?id={{ seq.id }}'"
+    onclick="window.location.href='/sequences/duplicate?id={{ seq.name|urlencode }}'"
     class="btn-secondary"
     style="background:#292929;">
     Duplicate
@@ -173,7 +173,7 @@ Edit
 
 <button
 class="btn-danger"
-onclick="deleteSequence({{seq.id}})">
+onclick="deleteSequence({{seq.name|tojson|forceescape}})">
 
 Delete
 
@@ -219,7 +219,7 @@ function startSequence(id){
 
 
 fetch(
-"/sequences/start?id="+id
+"/sequences/start?id="+encodeURIComponent(id)
 );
 
 
@@ -235,7 +235,7 @@ if(confirm(
 
 
 window.location.href =
-"/sequences/delete?id="+id;
+"/sequences/delete?id="+encodeURIComponent(id);
 
 
 }

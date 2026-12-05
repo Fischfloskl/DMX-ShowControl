@@ -112,7 +112,7 @@
                             class="btn-success"
                             onclick="
                                 startStrobe(
-                                    {{ strobe.id }}
+                                {{ strobe.name|tojson|forceescape }}
                                 )
                             "
                         >
@@ -134,7 +134,7 @@
                             style="background:#292929;"
                             onclick="
                                 window.location.href=
-                                '/strobes/edit?id={{ strobe.id }}'
+                                '/strobes/edit?id={{ strobe.name|urlencode }}'
                             "
                         >
                             Edit
@@ -146,7 +146,7 @@
                             style="background:#292929;"
                             onclick="
                                 window.location.href=
-                                '/strobes/duplicate?id={{ strobe.id }}'
+                                '/strobes/duplicate?id={{ strobe.name|urlencode }}'
                             "
                         >
                             Duplicate
@@ -157,7 +157,7 @@
                             class="btn-danger"
                             onclick="
                                 deleteStrobe(
-                                    {{ strobe.id }}
+                                    {{ strobe.name|tojson|forceescape }}
                                 )
                             "
                         >
@@ -189,7 +189,7 @@
 function startStrobe(id) {
 
     fetch(
-        "/strobes/start?id=" + id
+        "/strobes/start?id=" + encodeURIComponent(id)
     );
 
 }
@@ -204,7 +204,7 @@ function deleteStrobe(id) {
     ) {
 
         window.location.href =
-            "/strobes/delete?id=" + id;
+            "/strobes/delete?id=" + encodeURIComponent(id);
 
     }
 

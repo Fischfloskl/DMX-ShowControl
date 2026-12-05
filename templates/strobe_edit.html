@@ -20,7 +20,7 @@
 <input
     type="hidden"
     name="id"
-    value="{{ strobe.id }}"
+    value="{{ strobe.name }}"
 >
 
 
@@ -38,7 +38,7 @@
     </button>
 
 
-    {% if strobe.id %}
+    {% if strobe.name %}
 
     <button type="button"
         onclick="confirmDelete()" class="btn-danger"
@@ -94,7 +94,7 @@
         type="radio"
         name="mode"
         value="timed"
-        onchange="window.location.href='/strobes/change-mode?id={{ strobe.id }}&mode=timed'"
+        onchange="window.location.href='/strobes/change-mode?id={{ strobe.name|urlencode }}&mode=timed'"
         {% if strobe.mode == "timed" %}
         checked
         {% endif %}
@@ -122,7 +122,7 @@
         type="radio"
         name="mode"
         value="counted"
-        onchange="window.location.href='/strobes/change-mode?id={{ strobe.id }}&mode=counted'"
+        onchange="window.location.href='/strobes/change-mode?id={{ strobe.name|urlencode }}&mode=counted'"
         {% if strobe.mode == "counted" %}
         checked
         {% endif %}
@@ -221,7 +221,7 @@
 
 
 <!-- ================================= -->
-<!-- Zustände -->
+<!-- States -->
 <!-- ================================= -->
 
 <div class="panel">
@@ -283,8 +283,8 @@
                     {% for scene in scenes %}
 
                     <option
-                        value="{{ scene.id }}"
-                        {% if scene.id == state.target %}
+                        value="{{ scene.name }}"
+                        {% if scene.name == state.target %}
                         selected
                         {% endif %}
                     >
@@ -298,8 +298,8 @@
                     {% for fade in fades %}
 
                     <option
-                        value="{{ fade.id }}"
-                        {% if fade.id == state.target %}
+                        value="{{ fade.name }}"
+                        {% if fade.name == state.target %}
                         selected
                         {% endif %}
                     >
@@ -369,7 +369,7 @@
     </button>
 
 
-    {% if strobe.id %}
+    {% if strobe.name %}
 
     <button type="button"
         onclick="confirmDelete()" class="btn-danger"
@@ -432,7 +432,7 @@ function addState() {
 
             {% for scene in scenes %}
 
-            <option value="{{ scene.id }}">
+            <option value="{{ scene.name }}">
                 {{ scene.name }}
             </option>
 
@@ -485,7 +485,7 @@ function updateTarget(typeSelect) {
         {% for scene in scenes %}
 
         target.innerHTML += `
-            <option value="{{ scene.id }}">
+            <option value="{{ scene.name }}">
                 {{ scene.name }}
             </option>
         `;
@@ -499,7 +499,7 @@ function updateTarget(typeSelect) {
         {% for fade in fades %}
 
         target.innerHTML += `
-            <option value="{{ fade.id }}">
+            <option value="{{ fade.name }}">
                 {{ fade.name }}
             </option>
         `;
@@ -517,7 +517,7 @@ function confirmDelete() {
     if(confirm("Do you really want to delete this strobe?")){
 
         window.location.href =
-        '/strobes/delete?id={{ strobe.id }}';
+        '/strobes/delete?id={{ strobe.name|urlencode }}';
 
     }
 }

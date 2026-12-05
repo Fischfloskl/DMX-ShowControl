@@ -520,11 +520,27 @@ function getDeviceDefinition(deviceId) {
 
     return availableDevices.find(
 
-        device =>
-            Number(device.id) ===
-            Number(deviceId)
+        device => String(device.name) === String(deviceId)
 
     ) || null;
+}
+
+function getVisualizerChannelFunctions(device) {
+    const configured = device?.visualizer?.channel_functions;
+    if (Array.isArray(configured) && configured.length) return configured;
+
+    const names = device?.channel_names;
+    if (Array.isArray(names) && names.length) {
+        return names.map((name, index) => {
+            const label = String(name || "").trim().toLowerCase();
+            if (/\bpan\b/.test(label)) return "pan";
+            if (/\btilt\b/.test(label)) return "tilt";
+            const color = label.match(/\b([rgbw])\b/);
+            if (color) return `${color[1]}${/beam|spot/.test(label) ? 2 : 1}`;
+            return device?.channel_functions?.[index] || "Fader";
+        });
+    }
+    return device?.channel_functions || [];
 }
 
 function getColorRGB(color) {
@@ -544,7 +560,8 @@ function getColorRGB(color) {
 
 function angleToDMX(angle, settings) {
     const min = Number(settings?.start_angle ?? 0);
-    const max = Number(settings?.end_angle ?? 450);
+    let max = Number(settings?.end_angle ?? 450);
+    if (!Number.isFinite(max) || max === min) max = 450;
 
     let value = (Number(angle) - min) / (max - min || 1) * 255;
 
@@ -569,14 +586,7 @@ function buildVisualizerDMXState() {
 
             const startChannel = Number(definition.start_channel ?? 1);
 
-            const visualizerFunctions =
-                definition.visualizer?.channel_functions;
-
-            const functions =
-                Array.isArray(visualizerFunctions) &&
-                visualizerFunctions.length > 0
-                    ? visualizerFunctions
-                    : (definition.channel_functions || []);
+            const functions = getVisualizerChannelFunctions(definition);
 
             functions.forEach((channelFunction, index) => {
                 const functionName = String(channelFunction)
@@ -679,6 +689,22 @@ function sendVisualizerDMX(values) {
     Object.assign(lastSentDMXState, changed);
 }
 
+function sendVisualizerDMXNow() {
+    if (!socket.connected) {
+        dmxModeStatus.textContent = "No connection to the DMX controller";
+        return;
+    }
+    const values = buildVisualizerDMXState();
+    if (Object.keys(values).length === 0) {
+        dmxModeStatus.textContent = "No DMX channels are assigned";
+        return;
+    }
+    // Bypass delta filtering so the controller receives a complete snapshot.
+    socket.emit("visualizer_dmx_update", values);
+    Object.assign(lastSentDMXState, values);
+    dmxModeStatus.textContent = `DMX snapshot sent (${Object.keys(values).length} channels)`;
+}
+
 
 // ============================================================
 // DMX MODE CONTROL
@@ -742,6 +768,8 @@ liveModeButton.addEventListener(
     () => setDMXMode("live")
 );
 
+document.getElementById("sendDmxNow")?.addEventListener("click", sendVisualizerDMXNow);
+
 
 // Initial mode
 
@@ -764,8 +792,10 @@ function getPhysicalAngle(device, axis, dmxValue) {
     const startAngle =
         Number(settings.start_angle ?? 0);
 
-    const endAngle =
-        Number(settings.end_angle ?? 0);
+    let endAngle = Number(settings.end_angle ?? 0);
+    if (!Number.isFinite(endAngle) || endAngle === startAngle) {
+        endAngle = axis === "pan" ? 540 : 270;
+    }
 
     return startAngle +
         (endAngle - startAngle) * (value / 255);
@@ -864,10 +894,7 @@ function applyLiveDMXToFixtures() {
                 return;
             }
 
-            const functions =
-                definition.visualizer?.channel_functions?.length
-                    ? definition.visualizer.channel_functions
-                    : definition.channel_functions || [];
+            const functions = getVisualizerChannelFunctions(definition);
 
             // Always use the device's configured start address
             const startChannel =
@@ -974,13 +1001,10 @@ document.getElementById(
             );
 
 
-        const deviceId =
-            parseInt(
-                select.value
-            );
+        const deviceName = String(select.value || "");
 
 
-        if (Number.isNaN(deviceId)) {
+        if (!deviceName) {
 
             alert(
                 "Please select a Device."
@@ -993,7 +1017,7 @@ document.getElementById(
 
         const definition =
             getDeviceDefinition(
-                deviceId
+                deviceName
             );
 
 
@@ -1025,7 +1049,7 @@ document.getElementById(
         selectedFixture.devices.push({
 
             device_id:
-                definition.id,
+                definition.name,
 
             start_channel:
                 definition.start_channel ?? 1,
@@ -2389,7 +2413,7 @@ function undo() {
     ) {
 
         console.log(
-            "Keine Undo-Schritte vorhanden."
+            "No undo steps available."
         );
 
         return;
@@ -2442,7 +2466,7 @@ function redo() {
     ) {
 
         console.log(
-            "Keine Redo-Schritte vorhanden."
+            "No redo steps available."
         );
 
         return;
@@ -2821,7 +2845,10 @@ function updateFixtureList() {
         const item = document.createElement("div");
         item.className = "fixture";
         if (selectedFixture === fixture) item.classList.add("selected");
-        item.textContent = `${fixtureLabels[fixture.type] || "Fixture"} ${fixture.id}`;
+        const assignedNames = (fixture.devices || []).map(item => item.device_id).filter(Boolean);
+        item.textContent = assignedNames.length
+            ? `${assignedNames.join(", ")} · ${fixtureLabels[fixture.type] || "Fixture"}`
+            : `${fixtureLabels[fixture.type] || "Fixture"} ${fixture.id}`;
         item.addEventListener("click", () => selectFixture(fixture));
         list.appendChild(item);
     });
@@ -3918,6 +3945,7 @@ function getProjectData() {
 
         fixtures: fixtures.map(fixture => ({
             id: fixture.id,
+            name: fixture.name || null,
             type: fixture.type,
             position: vectorData(fixture.group.position),
             rotation: {
@@ -4044,7 +4072,7 @@ async function saveProject() {
             throw new Error(
 
                 result.error ||
-                "Unbekannter Fehler"
+                "Unknown error"
 
             );
 
@@ -4052,7 +4080,7 @@ async function saveProject() {
 
 
         console.log(
-            "Projekt gespeichert."
+            "Project saved."
         );
 
 
@@ -4082,14 +4110,14 @@ async function saveProject() {
 
         console.error(
 
-            "Speichern fehlgeschlagen:",
+            "Save failed:",
             error
 
         );
 
 
         alert(
-            "Projekt konnte nicht gespeichert werden."
+            "Could not save project."
         );
 
     }
@@ -4104,6 +4132,8 @@ async function saveProject() {
 function loadInitialProject() {
 
     if (!initialProject) return;
+
+    let generatedDeviceFixtures = 0;
 
     if (!Array.isArray(initialProject.fixtures)) {
         initialProject.fixtures = [];
@@ -4219,6 +4249,7 @@ function loadInitialProject() {
 
             fixture.id =
                 data.id;
+            fixture.name = data.name || null;
 
 
             fixtureCounter =
@@ -4307,6 +4338,37 @@ function loadInitialProject() {
         }
 
     );
+
+    // Ensure every configured device has a movable visualizer object. Existing
+    // assignments remain attached to their saved fixtures; only missing devices
+    // receive a new fixture, arranged in a compact stage grid.
+    const assignedDeviceIds = new Set();
+    fixtures.forEach(fixture => (fixture.devices || []).forEach(assignment => {
+        if (assignment?.device_id != null) assignedDeviceIds.add(String(assignment.device_id));
+    }));
+    availableDevices.forEach((device, index) => {
+        const deviceId = String(device.name);
+        if (assignedDeviceIds.has(deviceId)) return;
+        const columns = Math.max(1, Math.ceil(Math.sqrt(availableDevices.length)));
+        const spacing = 1.5;
+        const position = new THREE.Vector3(
+            (index % columns - (columns - 1) / 2) * spacing,
+            2.5,
+            (Math.floor(index / columns) - (Math.ceil(availableDevices.length / columns) - 1) / 2) * spacing
+        );
+        const type = ["moving_head", "static_lamp", "led_bar", "twinbeam"].includes(device.visualizer?.model)
+            ? device.visualizer.model : "moving_head";
+        const fixture = new MovingHead(++fixtureCounter, position, type);
+        fixture.devices = [{
+            device_id: deviceId,
+            start_channel: Number(device.start_channel ?? 1),
+            channels: Object.fromEntries(Array.from({ length: Number(device.channels) || 0 }, (_, i) => [i + 1, 0]))
+        }];
+        fixture.name = deviceId;
+        fixture.update();
+        fixtures.push(fixture);
+        generatedDeviceFixtures += 1;
+    });
     
     // Traversen laden
     if (Array.isArray(initialProject.trusses)) {
@@ -4409,8 +4471,8 @@ function loadInitialProject() {
     }
 
 
-    projectChanged =
-        false;
+    projectChanged = generatedDeviceFixtures > 0;
+    if (projectChanged) markProjectChanged();
 }
 
 
@@ -4512,12 +4574,14 @@ animate();
 // ============================================================
 
 if (
-    initialProject &&
-    Array.isArray(initialProject.fixtures) &&
-    initialProject.fixtures.length > 0
+    initialProject
 ) {
 
     loadInitialProject();
+
+    if (fixtures.length === 0 && availableDevices.length === 0) {
+        addFixture(new THREE.Vector3(0, 0, 0));
+    }
 
 } else {
 

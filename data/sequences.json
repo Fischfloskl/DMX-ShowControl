@@ -3,30 +3,134 @@
     "version": 1,
     "data": [
         {
-            "id": 1,
             "steps": [
                 {
                     "action": "fade",
                     "time": 2500,
-                    "target": "testw"
+                    "target": "testw - Imported 4"
                 },
                 {
                     "action": "fade",
                     "time": 2500,
-                    "target": "testw 2"
+                    "target": "testw 2 - Imported 4"
                 },
                 {
                     "action": "fade",
                     "time": 2500,
-                    "target": "testw"
+                    "target": "testw - Imported 4"
                 },
                 {
                     "action": "fade",
                     "time": 2500,
-                    "target": "testw 2"
+                    "target": "testw 2 - Imported 4"
                 }
             ],
             "name": "test 2.1"
+        },
+        {
+            "steps": [
+                {
+                    "action": "scene",
+                    "time": 50,
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "action": "scene",
+                    "time": 50,
+                    "target": "light full"
+                }
+            ],
+            "name": "reset"
+        },
+        {
+            "steps": [
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                }
+            ],
+            "name": "test 2.1 - Imported 2"
+        },
+        {
+            "steps": [
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                }
+            ],
+            "name": "test 2.1 - Imported 3"
+        },
+        {
+            "steps": [
+                {
+                    "action": "scene",
+                    "time": 50,
+                    "target": "reset - Imported 2"
+                },
+                {
+                    "action": "scene",
+                    "time": 50,
+                    "target": "light full"
+                }
+            ],
+            "name": "reset - Imported 2"
+        },
+        {
+            "steps": [
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw - Imported 4"
+                },
+                {
+                    "action": "fade",
+                    "time": 2500,
+                    "target": "testw 2 - Imported 4"
+                }
+            ],
+            "name": "test 2.1 - Imported 4"
         }
     ]
 }

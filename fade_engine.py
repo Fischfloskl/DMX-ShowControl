@@ -154,8 +154,8 @@ class FadeEngine:
         if not self.scene_manager:
             raise RuntimeError("Scene manager is not configured")
 
-        start_scene = self.scene_manager.get_id(int(fade["start_scene"]))
-        end_scene = self.scene_manager.get_id(int(fade["end_scene"]))
+        start_scene = self.scene_manager.get_id(fade["start_scene"])
+        end_scene = self.scene_manager.get_id(fade["end_scene"])
 
         if not start_scene or not end_scene:
             raise RuntimeError("Fade references a missing scene")
@@ -170,7 +170,7 @@ class FadeEngine:
         device_ids = set(start_devices) | set(end_devices)
 
         for device_id in device_ids:
-            device = self.devices.get_id(int(device_id))
+            device = self.devices.get_id(device_id)
 
             if not device:
                 continue

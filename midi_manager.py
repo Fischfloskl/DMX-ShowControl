@@ -23,7 +23,7 @@ class MidiManager:
         try:
             return mido.get_input_names()
         except Exception as exc:
-            print(f"[MIDI] Eingänge konnten nicht geladen werden: {exc}")
+            print(f"[MIDI] Could not load input ports: {exc}")
             return []
 
     def connect(self, port_name):
@@ -31,12 +31,12 @@ class MidiManager:
             self._disconnect()
 
             if not port_name:
-                print("[MIDI] Kein Eingang ausgewählt.")
+                print("[MIDI] No input selected.")
                 return False
 
             try:
                 if port_name not in mido.get_input_names():
-                    print(f"[MIDI] Port nicht gefunden: {port_name}")
+                    print(f"[MIDI] Port not found: {port_name}")
                     return False
 
                 self.port = mido.open_input(
@@ -51,7 +51,7 @@ class MidiManager:
             except Exception as exc:
                 self.port = None
                 self.port_name = None
-                print(f"[MIDI] Verbindung fehlgeschlagen: {exc}")
+                print(f"[MIDI] Connection failed: {exc}")
                 return False
 
     def disconnect(self):
@@ -63,21 +63,21 @@ class MidiManager:
             try:
                 self.port.close()
             except Exception as exc:
-                print(f"[MIDI] Fehler beim Schliessen: {exc}")
+                print(f"[MIDI] Error closing port: {exc}")
 
         self.port = None
         self.port_name = None
 
     def start_learning(self, target):
         if target not in ("highest", "lowest"):
-            raise ValueError("Ungültiges MIDI-Lernziel")
+            raise ValueError("Invalid MIDI learning target")
 
         with self.learn_lock:
             self.learn_target = target
             self.learned_target = None
             self.learned_note = None
 
-        print(f"[MIDI] Lerne jetzt die {'höchste' if target == 'highest' else 'tiefste'} Note.")
+        print(f"[MIDI] Learning the {'highest' if target == 'highest' else 'lowest'} note now.")
 
     
     def get_learning_status(self):
@@ -116,7 +116,7 @@ class MidiManager:
             try:
                 self.on_message(message)
             except Exception as exc:
-                print(f"[MIDI] Fehler bei der Verarbeitung: {exc}")
+                print(f"[MIDI] Processing error: {exc}")
 
     def close(self):
         self.cancel_learning()

@@ -56,6 +56,9 @@ print("Importing project modules...")
 
 import webview
 
+# Initialize project selection before importing data managers.
+from project_manager import project_manager
+
 from dmx_manager import DMXManager
 from reference_checker import ReferenceChecker
 from sequence_manager import SequenceManager

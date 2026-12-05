@@ -132,9 +132,7 @@ class TriggerEngine:
             )
 
 
-            trigger_id = trigger.get(
-                "id"
-            )
+            trigger_id = trigger.get("name")
 
 
 
@@ -564,7 +562,7 @@ class TriggerEngine:
         except Exception as e:
 
             print(
-                f"Fehler bei Keyboard-Simulation: {e}"
+                f"Keyboard simulation error: {e}"
             )
 
     
@@ -599,12 +597,12 @@ class TriggerEngine:
             except (TypeError, ValueError):
                 continue
 
-            # MIDI-Notennummer muss übereinstimmen
+            # MIDI note number must match.
             if trigger_note != note:
                 continue
 
             # Optionaler Kanalfilter:
-            # Fehlt "channel", werden alle MIDI-Kanäle akzeptiert.
+            # If "channel" is missing, accept all MIDI channels.
             trigger_channel = trigger.get("channel")
 
             if trigger_channel is not None:
@@ -616,7 +614,7 @@ class TriggerEngine:
 
             print(
                 f"[MIDI] Trigger '{trigger.get('name')}' "
-                f"ausgelöst: Note {note}, Kanal {channel + 1}"
+                f"triggered: note {note}, channel {channel + 1}"
             )
 
             self.execute(trigger)

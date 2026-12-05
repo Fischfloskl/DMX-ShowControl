@@ -3,6 +3,7 @@ import os
 import copy
 
 from name_helper import duplicate_name
+from project_manager import project_manager
 
 
 DEVICE_LIST_FILE = "data/devices.json"
@@ -42,7 +43,12 @@ def default_visualizer_settings():
 class DeviceManager:
 
     def __init__(self):
+        self.file = str(project_manager.data_path("devices.json"))
         self.devices = []
+        self.load()
+
+    def set_project_directory(self, data_directory):
+        self.file = str(data_directory / "devices.json")
         self.load()
 
     def normalize_device(self, device):
@@ -87,15 +93,15 @@ class DeviceManager:
 
     def load(self):
         try:
-            os.makedirs(os.path.dirname(DEVICE_LIST_FILE), exist_ok=True)
+            os.makedirs(os.path.dirname(self.file), exist_ok=True)
 
-            if not os.path.exists(DEVICE_LIST_FILE):
+            if not os.path.exists(self.file):
                 print("Device file not found. Creating a new file.")
                 self.devices = []
                 self.save()
                 return
 
-            with open(DEVICE_LIST_FILE, "r", encoding="utf-8") as f:
+            with open(self.file, "r", encoding="utf-8") as f:
                 content = json.load(f)
 
             # Legacy format: a plain list of devices.
@@ -129,7 +135,7 @@ class DeviceManager:
             self.save()
 
     def save(self):
-        os.makedirs(os.path.dirname(DEVICE_LIST_FILE), exist_ok=True)
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
         self.normalize_all_devices()
 
         content = {
@@ -138,47 +144,54 @@ class DeviceManager:
             "data": self.devices
         }
 
-        with open(DEVICE_LIST_FILE, "w", encoding="utf-8") as f:
+        with open(self.file, "w", encoding="utf-8") as f:
             json.dump(content, f, indent=4, ensure_ascii=False)
 
     def add(self, device):
         device = copy.deepcopy(device)
         self.normalize_device(device)
+        device["name"] = self.validate_name(device.get("name"))
+        device.pop("id", None)
         self.devices.append(device)
         self.save()
 
-    def delete(self, device_id):
-        print("DELETE ID:", device_id)
-        print("BEFORE:", self.devices)
+    def validate_name(self, name, exclude_name=None):
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("Device name is required.")
+        if any(
+            str(device.get("name", "")).casefold() == name.casefold()
+            and str(device.get("name", "")).casefold() != str(exclude_name or "").casefold()
+            for device in self.devices
+        ):
+            raise ValueError(f'A device named "{name}" already exists.')
+        return name
 
-        self.devices = [
-            d for d in self.devices
-            if int(d["id"]) != int(device_id)
-        ]
-
-        print("AFTER:", self.devices)
+    def delete(self, name):
+        self.devices = [d for d in self.devices if d.get("name") != str(name)]
         self.save()
 
     def remove(self, index):
         del self.devices[index]
         self.save()
 
-    def get_id(self, device_id):
-        for device in self.devices:
-            if int(device.get("id", -1)) == int(device_id):
-                return device
-        return None
+    def get_id(self, name):
+        return self.get(name)
+
+    def get(self, name):
+        return next((device for device in self.devices if device.get("name") == str(name)), None)
 
     def update(self, index, device):
         device = copy.deepcopy(device)
         self.normalize_device(device)
+        existing_name = self.devices[index].get("name")
+        device["name"] = self.validate_name(device.get("name"), exclude_name=existing_name)
+        device.pop("id", None)
         self.devices[index] = device
         self.save()
 
     def next_id(self):
-        if not self.devices:
-            return 1
-        return max(int(device["id"]) for device in self.devices) + 1
+        return None
 
     def duplicate(self, device_id):
         device = self.get_id(device_id)
@@ -187,7 +200,7 @@ class DeviceManager:
 
         existing_names = [d["name"] for d in self.devices]
         new_device = copy.deepcopy(device)
-        new_device["id"] = self.next_id()
+        new_device.pop("id", None)
         new_device["name"] = duplicate_name(
             device["name"],
             existing_names

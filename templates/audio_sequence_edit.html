@@ -358,8 +358,7 @@ const IS_NEW_SEQUENCE = {{ is_new|tojson }};
 const SCENES = {{ scenes|tojson }};
 const FADES = {{ fades|tojson }};
 const STROBES = {{ strobes|tojson }};
-const INITIAL_SEQUENCE_ID =
-    INITIAL_SEQUENCE.id ?? INITIAL_SEQUENCE.sequence_id ?? null;
+const INITIAL_SEQUENCE_NAME = INITIAL_SEQUENCE.name ?? null;
 
 
 const EQ_DEFAULTS = [180, 300, 200, 80, 50, 40, 25, 15];
@@ -415,9 +414,7 @@ function createSuggestionButtons(type, target) {
 
     return items.map(item => {
         const name = getName(item);
-        const value = type === "strobe"
-            ? String(item.id ?? "")
-            : name;
+        const value = name;
 
         if (!value) return "";
 
@@ -698,7 +695,7 @@ async function saveAudioSequence() {
 
         const url = IS_NEW_SEQUENCE
             ? "/api/audio-sequences"
-            : `/api/audio-sequences/${encodeURIComponent(INITIAL_SEQUENCE_ID)}`;
+            : `/api/audio-sequences/${encodeURIComponent(INITIAL_SEQUENCE_NAME)}`;
 
         const method = IS_NEW_SEQUENCE ? "POST" : "PUT";
 
@@ -717,25 +714,7 @@ async function saveAudioSequence() {
         }
 
         if (IS_NEW_SEQUENCE) {
-            const savedSequence = data.sequence;
-            const savedId = data.sequence_id
-                ?? savedSequence?.id
-                ?? savedSequence?.sequence_id;
-
-            if (!savedId) {
-                throw new Error(
-                    "The sequence was saved, but the server did not return its ID."
-                );
-            }
-
-            // important!!! --> change URL to "edit", so it isn't trying to create a new seq. instead of editing it.
-            window.location.replace(
-                `/audio-sequences/edit?id=${encodeURIComponent(savedId)}`
-            );
-
-            //return to /audio for convinience:
-            window.location.href="/audio";
-            
+            window.location.href = "/audio";
             return;
         }
 
@@ -754,7 +733,7 @@ async function saveAudioSequence() {
 
 
 async function deleteAudioSequence() {
-    const sequenceId = INITIAL_SEQUENCE_ID;
+    const sequenceId = INITIAL_SEQUENCE_NAME;
     const name = INITIAL_SEQUENCE.name;
 
     if (!sequenceId) {

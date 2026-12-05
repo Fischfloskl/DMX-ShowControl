@@ -1,17 +1,17 @@
 
 import json
 import re
-import uuid
+from urllib.parse import quote
 from pathlib import Path
 from copy import deepcopy
+from project_manager import project_manager
 
 
 class AudioSequenceManager:
     """
     Manages audio sequences (.json) and global audio settings.
 
-    Each sequence has a stable ID independent of its editable name.
-    Existing name-based sequence files are migrated automatically.
+    Audio sequences are stored and referenced by their unique editable name.
     """
 
     SEQUENCE_EXTENSION = ".json"
@@ -32,15 +32,18 @@ class AudioSequenceManager:
         "strobe_enabled": False,
     }
 
-    ID_PATTERN = re.compile(r"^[a-f0-9]{32}$")
 
     def __init__(
         self,
-        sequence_directory="data/audio_sequences",
-        settings_file="data/audio_settings.json",
+        sequence_directory=None,
+        settings_file=None,
     ):
-        self.sequence_directory = Path(sequence_directory)
-        self.settings_file = Path(settings_file)
+        self.sequence_directory = Path(
+            sequence_directory or project_manager.data_path("audio_sequences")
+        )
+        self.settings_file = Path(
+            settings_file or project_manager.data_path("audio_settings.json")
+        )
 
         self.sequence_directory.mkdir(parents=True, exist_ok=True)
         self.settings_file.parent.mkdir(parents=True, exist_ok=True)
@@ -48,10 +51,24 @@ class AudioSequenceManager:
         self.active_sequence = None
         self.running = False
         self.error = None
+        self.legacy_id_to_name = {}
 
         self.global_settings = self._load_global_settings()
 
         # Upgrade existing name-based files.
+        self._migrate_legacy_sequences()
+
+    def set_project_directory(self, data_directory):
+        """Point audio sequences and settings at another project's data tree."""
+        self.active_sequence = None
+        self.running = False
+        self.error = None
+        self.legacy_id_to_name = {}
+        self.sequence_directory = Path(data_directory) / "audio_sequences"
+        self.settings_file = Path(data_directory) / "audio_settings.json"
+        self.sequence_directory.mkdir(parents=True, exist_ok=True)
+        self.settings_file.parent.mkdir(parents=True, exist_ok=True)
+        self.global_settings = self._load_global_settings()
         self._migrate_legacy_sequences()
 
     # --------------------------------------------------------
@@ -97,21 +114,8 @@ class AudioSequenceManager:
         return self.get_global_settings()
 
     # --------------------------------------------------------
-    # IDs, names and paths
+    # Names and paths
     # --------------------------------------------------------
-
-    @staticmethod
-    def _new_id():
-        return uuid.uuid4().hex
-
-    @classmethod
-    def _validate_id(cls, sequence_id):
-        sequence_id = str(sequence_id).strip().lower()
-
-        if not cls.ID_PATTERN.fullmatch(sequence_id):
-            raise ValueError("Invalid audio sequence ID.")
-
-        return sequence_id
 
     @staticmethod
     def _safe_name(name):
@@ -131,10 +135,11 @@ class AudioSequenceManager:
 
         return name
 
-    def _sequence_path(self, sequence_id):
-        sequence_id = self._validate_id(sequence_id)
+    def _sequence_path(self, name):
+        name = self._safe_name(name)
         path = (
-            self.sequence_directory / f"{sequence_id}{self.SEQUENCE_EXTENSION}"
+            self.sequence_directory
+            / f"{quote(name, safe='')}{self.SEQUENCE_EXTENSION}"
         ).resolve()
 
         if path.parent != self.sequence_directory.resolve():
@@ -144,17 +149,16 @@ class AudioSequenceManager:
 
     def _find_sequence_path(self, identifier):
         """
-        Find a sequence by ID.
-
-        Name lookup is retained temporarily for compatibility with older
-        callers while app.py and trigger references are being migrated.
+        Find by name and accept an old stored ID during migration.
         """
         identifier = str(identifier).strip()
 
-        if self.ID_PATTERN.fullmatch(identifier.lower()):
-            path = self._sequence_path(identifier.lower())
-            if path.is_file():
-                return path
+        try:
+            direct_path = self._sequence_path(identifier)
+            if direct_path.is_file():
+                return direct_path
+        except ValueError:
+            pass
 
         # Transitional compatibility: resolve an old sequence name.
         for path in self.sequence_directory.glob(
@@ -165,7 +169,7 @@ class AudioSequenceManager:
                     data = json.load(file)
 
                 if isinstance(data, dict):
-                    if data.get("name") == identifier:
+                    if data.get("name") == identifier or str(data.get("id", "")) == identifier:
                         return path
 
             except (OSError, json.JSONDecodeError):
@@ -173,11 +177,11 @@ class AudioSequenceManager:
 
         return None
 
-    def _ensure_unique_name(self, name, exclude_id=None):
+    def _ensure_unique_name(self, name, exclude_name=None):
         normalized = name.casefold()
 
         for sequence in self.list_sequences():
-            if sequence["id"] == exclude_id:
+            if sequence["name"].casefold() == str(exclude_name or "").casefold():
                 continue
 
             if sequence["name"].casefold() == normalized:
@@ -191,15 +195,14 @@ class AudioSequenceManager:
 
     def _migrate_legacy_sequences(self):
         """
-        Give every existing sequence a stable ID and store it under
-        <id>.json instead of <old name>.json.
-
-        Existing IDs are preserved. Sequence content is retained during
-        migration, including fields that may be handled elsewhere.
+        Remove legacy IDs and store each sequence under its unique name.
+        Sequence content is retained during migration.
         """
+        self.legacy_id_to_name = {}
         files = list(
             self.sequence_directory.glob(f"*{self.SEQUENCE_EXTENSION}")
         )
+        migrated_names = set()
 
         for old_path in files:
             try:
@@ -212,18 +215,25 @@ class AudioSequenceManager:
                     )
                     continue
 
-                sequence_id = data.get("id")
-
-                if not isinstance(sequence_id, str) or not self.ID_PATTERN.fullmatch(
-                    sequence_id.lower()
-                ):
-                    sequence_id = self._new_id()
-                else:
-                    sequence_id = sequence_id.lower()
-
-                data["id"] = sequence_id
                 data.setdefault("version", 1)
                 data.setdefault("name", old_path.stem)
+                base_name = self._safe_name(data["name"])
+                name = base_name
+                suffix = 2
+                while (
+                    name.casefold() in migrated_names
+                    or (
+                        self._sequence_path(name).exists()
+                        and old_path.resolve() != self._sequence_path(name).resolve()
+                    )
+                ):
+                    name = f"{base_name} - Imported {suffix}"
+                    suffix += 1
+                data["name"] = name
+                legacy_id = data.get("id")
+                if legacy_id:
+                    self.legacy_id_to_name[str(legacy_id)] = name
+                data.pop("id", None)
                 data.setdefault("use_global_settings", True)
                 data.setdefault("overrides", {})
                 data.setdefault(
@@ -232,25 +242,13 @@ class AudioSequenceManager:
                 )
                 data.setdefault("every_beats", 1)
                 data.setdefault("actions", [])
+                migrated_names.add(name.casefold())
 
-                new_path = self._sequence_path(sequence_id)
+                new_path = self._sequence_path(data["name"])
 
                 if old_path.resolve() == new_path.resolve():
                     # File already uses the ID as its filename.
                     self._write_json(new_path, data)
-                    continue
-
-                if new_path.exists():
-                    with new_path.open("r", encoding="utf-8") as file:
-                        existing = json.load(file)
-
-                    if existing.get("id") != sequence_id:
-                        raise ValueError(
-                            f"Sequence ID collision: {sequence_id}"
-                        )
-
-                    # Another file already contains this same sequence ID.
-                    old_path.unlink()
                     continue
 
                 # Write the new file first, then remove the old one.
@@ -279,17 +277,13 @@ class AudioSequenceManager:
                 if not isinstance(data, dict):
                     raise ValueError("Invalid sequence data.")
 
-                sequence_id = data.get("id", path.stem)
-
                 sequences.append({
-                    "id": sequence_id,
                     "name": data.get("name", path.stem),
                     "file": path.name,
                 })
 
             except (OSError, json.JSONDecodeError, ValueError):
                 sequences.append({
-                    "id": path.stem,
                     "name": path.stem,
                     "file": path.name,
                     "error": True,
@@ -301,12 +295,9 @@ class AudioSequenceManager:
         name = self._safe_name(name)
         self._ensure_unique_name(name)
 
-        sequence_id = self._new_id()
-
         sequence_data = deepcopy(data) if isinstance(data, dict) else {}
 
         sequence_data.update({
-            "id": sequence_id,
             "version": 2,
             "name": name,
             "use_global_settings": sequence_data.get(
@@ -321,7 +312,7 @@ class AudioSequenceManager:
             "actions": sequence_data.get("actions", []),
         })
 
-        return self.save_sequence(sequence_id, sequence_data)
+        return self.save_sequence(name, sequence_data)
 
     def load_sequence(self, identifier):
         path = self._find_sequence_path(identifier)
@@ -337,7 +328,7 @@ class AudioSequenceManager:
         if not isinstance(sequence, dict):
             raise ValueError("The audio sequence contains invalid data.")
 
-        sequence.setdefault("id", path.stem)
+        sequence.pop("id", None)
         sequence.setdefault("version", 1)
         sequence.setdefault("name", path.stem)
         sequence.setdefault("use_global_settings", True)
@@ -352,37 +343,24 @@ class AudioSequenceManager:
         return sequence
 
     def save_sequence(self, sequence_id, data):
-        """
-        Save a sequence by stable ID.
-
-        For a new sequence, supply a new ID and a name in data.
-        The name may change without changing the ID.
-        """
         if not isinstance(data, dict):
             raise ValueError("Sequence data must be a dictionary.")
 
         sequence_id = str(sequence_id).strip()
         existing_path = self._find_sequence_path(sequence_id)
 
-        if existing_path is not None:
-            existing = self.load_sequence(sequence_id)
-            sequence_id = existing["id"]
-        else:
-            # New sequences must use a valid ID.
-            sequence_id = self._validate_id(sequence_id)
-            existing = {
-                "version": 2,
-                "id": sequence_id,
-                "name": "",
-                "use_global_settings": True,
-                "overrides": {},
-                "reaction": deepcopy(self.DEFAULT_REACTION_SETTINGS),
-                "every_beats": 1,
-                "actions": [],
-            }
+        existing = self.load_sequence(sequence_id) if existing_path else {
+            "version": 2,
+            "name": "",
+            "use_global_settings": True,
+            "overrides": {},
+            "reaction": deepcopy(self.DEFAULT_REACTION_SETTINGS),
+            "every_beats": 1,
+            "actions": [],
+        }
 
         name = self._safe_name(data.get("name", existing.get("name", "")))
-        self._ensure_unique_name(name, exclude_id=sequence_id)
+        self._ensure_unique_name(name, exclude_name=existing.get("name"))
 
         overrides = data.get("overrides", existing.get("overrides", {}))
         reaction = data.get("reaction", existing.get("reaction", {}))
@@ -433,7 +411,6 @@ class AudioSequenceManager:
         }
 
         sequence = {
-            "id": sequence_id,
             "version": 2,
             "name": name,
             "use_global_settings": use_global_settings,
@@ -443,11 +420,11 @@ class AudioSequenceManager:
             "actions": actions,
         }
 
-        self._write_json(self._sequence_path(sequence_id), sequence)
+        target_path = self._sequence_path(name)
+        self._write_json(target_path, sequence)
 
         # Remove an old name-based file if this save migrated it.
         if existing_path is not None:
-            target_path = self._sequence_path(sequence_id)
             if existing_path.resolve() != target_path.resolve():
                 existing_path.unlink(missing_ok=True)
 
@@ -482,12 +459,12 @@ class AudioSequenceManager:
 
     def delete_sequence(self, sequence_id):
         sequence = self.load_sequence(sequence_id)
-        stable_id = sequence["id"]
+        name = sequence["name"]
 
-        if self.active_sequence == stable_id and self.running:
+        if self.active_sequence == name and self.running:
             raise ValueError("An active audio sequence cannot be deleted.")
 
-        path = self._sequence_path(stable_id)
+        path = self._sequence_path(name)
 
         if not path.exists():
             raise FileNotFoundError("Audio sequence was not found.")
@@ -593,7 +570,7 @@ class AudioSequenceManager:
         sequence = self.load_sequence(sequence_id)
         effective_settings = self.get_effective_settings(sequence)
 
-        self.active_sequence = sequence["id"]
+        self.active_sequence = sequence["name"]
         self.running = True
         self.error = None
 

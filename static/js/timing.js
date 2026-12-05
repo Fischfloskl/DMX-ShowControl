@@ -505,7 +505,7 @@ const socket = io();
 // }
 //
 // Diese Zeit ist immer die zuletzt
-// vollständig abgeschlossene Zeit.
+// Fully elapsed time.
 // ------------------------------------------------------------
 
 socket.on(

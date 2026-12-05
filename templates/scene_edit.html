@@ -38,7 +38,7 @@ General
 <input
 type="hidden"
 name="id"
-value="{{ scene['id'] }}">
+value="{{ scene['name'] }}">
 
 
 
@@ -153,7 +153,7 @@ Actions
 
 <td>
 
-{% if device["id"]|string in scene["devices"] %}
+{% if device.name in scene["devices"] %}
 
 Active
 
@@ -171,12 +171,12 @@ Not added
 
 
 
-{% if device["id"]|string in scene["devices"] %}
+{% if device.name in scene["devices"] %}
 
 
 <button
 class="btna"
-onclick="window.location.href='/scenes/device?scene={{ scene['id'] }}&device={{ device['id'] }}'" style="background: #292929;">
+onclick="window.location.href='/scenes/device?scene={{ scene.name|urlencode }}&device={{ device.name|urlencode }}'" style="background: #292929;">
 
 Edit
 
@@ -186,7 +186,7 @@ Edit
 
 <button
 class="btn-danger"
-onclick="removeDevice({{ scene['id'] }}, {{ device['id'] }})">
+onclick="removeDevice({{ scene.name|tojson|forceescape }}, {{ device.name|tojson|forceescape }})">
 
 Delete
 
@@ -199,7 +199,7 @@ Delete
 
 <button
 class="btn-success"
-onclick="addDevice({{ scene['id'] }}, {{ device['id'] }})">
+onclick="addDevice({{ scene.name|tojson|forceescape }}, {{ device.name|tojson|forceescape }})">
 
 Add
 
@@ -231,24 +231,7 @@ Add
 
 
 
-<div class="card">
-
-
-<h3>
-Dangerous Actions
-</h3>
-
-
-<button
-class="btn-danger"
-onclick="deleteScene({{ scene['id'] }})">
-
-Delete scene
-
-</button>
-
-
-</div>
+<!-- Scene deletion is available from the scene list. -->
 
 
 
@@ -256,12 +239,20 @@ Delete scene
 
 <script>
 
-function applyScene(){
-
-    fetch(
-        "/scenes/apply?id={{ scene.id }}"
-    );
-
+async function applyScene(){
+    try {
+        const response = await fetch(
+            "/scenes/apply?id={{ scene.name|urlencode }}",
+            { headers: { "Accept": "application/json" } }
+        );
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || `Scene request failed (${response.status}).`);
+        }
+        alert(`Scene “${result.scene}” was sent to DMX.`);
+    } catch (error) {
+        alert(`Scene could not be applied: ${error.message}`);
+    }
 }
 
 async function clearDMX(){
@@ -274,9 +265,9 @@ function addDevice(scene,device){
 
     window.location.href =
     "/scenes/device/add?scene="
-    + scene
+    + encodeURIComponent(scene)
     + "&device="
-    + device;
+    + encodeURIComponent(device);
 
 }
 
@@ -288,27 +279,14 @@ function removeDevice(scene,device){
 
         window.location.href =
         "/scenes/device/remove?scene="
-        + scene
+        + encodeURIComponent(scene)
         + "&device="
-        + device;
+        + encodeURIComponent(device);
 
     }
 
 }
 
-
-
-function deleteScene(id){
-
-    if(confirm("Delete scene?")){
-
-        window.location.href =
-        "/scenes/delete?id="
-        + id;
-
-    }
-
-}
 
 
 </script>
